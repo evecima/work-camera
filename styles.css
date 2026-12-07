@@ -171,3 +171,5 @@ label:not(.file-button){display:block;color:#a9bad0;font-size:11px;font-weight:8
   #photo-dialog.photo-viewer{max-width:none}
   .photo-viewer-stage{grid-template-columns:60px minmax(0,1fr) 60px}
 }
+
+.photo-viewer-share{display:block;margin-top:11px;padding:11px 14px;font-size:13px;border-radius:12px;white-space:normal}
