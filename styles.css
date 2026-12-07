@@ -226,3 +226,29 @@ label:not(.file-button){display:block;color:#a9bad0;font-size:11px;font-weight:8
 @media(pointer:fine){
   #photo-dialog.photo-viewer .photo-viewer-arrow{display:flex}
 }
+
+/* V3.13 — interactive, hardware-accelerated side-to-side photo transitions */
+#photo-dialog.photo-viewer .photo-viewer-track{
+  position:absolute;top:0;bottom:0;left:0;width:300%;height:100%;
+  display:flex;align-items:stretch;
+  transform:translate3d(-33.333333%,0,0);
+  transition:none;will-change:transform;backface-visibility:hidden;
+  pointer-events:none;z-index:1;
+}
+#photo-dialog.photo-viewer .photo-viewer-page{
+  flex:0 0 33.333333%;width:33.333333%;height:100%;
+  position:relative;overflow:hidden;min-width:0;
+  display:flex;align-items:center;justify-content:center;
+  contain:layout paint;
+}
+#photo-dialog.photo-viewer .photo-viewer-page img,
+#photo-dialog.photo-viewer .photo-viewer-stage .photo-viewer-page #detail-image{
+  position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;
+  display:block;object-fit:contain;border:0;border-radius:0;background:transparent;
+  transform-origin:center center;backface-visibility:hidden;
+  -webkit-user-drag:none;pointer-events:none;
+}
+#photo-dialog.photo-viewer .photo-viewer-stage .photo-viewer-page #detail-image{will-change:transform}
+@media(prefers-reduced-motion:reduce){
+  #photo-dialog.photo-viewer .photo-viewer-track{transition:none!important}
+}

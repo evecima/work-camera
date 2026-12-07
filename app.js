@@ -3,7 +3,7 @@
  */
 (() => {
   'use strict';
-  const APP_VERSION='3.12.0';
+  const APP_VERSION='3.13.0';
   const apartments = Array.isArray(window.WC_APARTMENTS) ? window.WC_APARTMENTS : [];
   const residential = [...new Set(apartments.map(x => String(x.building)))].sort((a,b)=>Number(a)-Number(b));
   const boilers = new Set(['3514','3515','3544','3545','3570','3595','3615','3645','3685','3715','3720','3735','3770','3775','3825','3845']);
@@ -40,6 +40,7 @@
   let preparedExport=null, preparingExport=false, savingExport=false;
   let viewerPhotos=[],viewerIndex=-1,viewerGesture=null;
   let viewerZoom={scale:1,x:0,y:0},viewerControlsVisible=true,viewerSuppressClick=false;
+  let viewerSlideUrls=[],viewerAnimating=false,viewerSlideStep=0,viewerSlideTimer=null;
   const MAX_BATCH_BYTES=70*1024*1024, MAX_BATCH_PHOTOS=80;
   function validState(){
     const areas=allowedAreas(state.building); if(!areas.includes(state.area))state.area=areas[0];
@@ -276,8 +277,65 @@
     viewerZoom={scale:next,x:Math.max(-bounds.maxX,Math.min(bounds.maxX,x)),y:Math.max(-bounds.maxY,Math.min(bounds.maxY,y))};
     $('detail-image').style.transform='translate3d('+viewerZoom.x+'px,'+viewerZoom.y+'px,0) scale('+viewerZoom.scale+')';
   }
+  const VIEWER_SLIDE_MS=275;
+  function slideOffset(dx=0){
+    return 'translate3d(calc(-33.333333% + '+dx+'px),0,0)';
+  }
+  function setSlidePosition(dx=0){
+    $('photo-viewer-track').style.transform=slideOffset(dx);
+  }
+  function resetViewerSlide(){
+    if(viewerSlideTimer!==null)clearTimeout(viewerSlideTimer);
+    viewerSlideTimer=null;
+    viewerAnimating=false;viewerSlideStep=0;
+    const track=$('photo-viewer-track');
+    track.style.transition='none';
+    setSlidePosition(0);
+  }
+  function releaseViewerNeighbors(){
+    for(const url of viewerSlideUrls)URL.revokeObjectURL(url);
+    viewerSlideUrls=[];
+  }
+  function refreshViewerNeighbors(){
+    releaseViewerNeighbors();
+    for(const [step,id] of [[-1,'viewer-prev-image'],[1,'viewer-next-image']]){
+      const img=$(id),photo=viewerPhotos[viewerIndex+step];
+      if(photo?.blob){
+        const url=URL.createObjectURL(photo.blob);
+        viewerSlideUrls.push(url);
+        img.src=url;img.style.visibility='visible';
+      }else{
+        img.removeAttribute('src');img.style.visibility='hidden';
+      }
+    }
+  }
+  function finishViewerSlide(){
+    if(!viewerAnimating)return;
+    const step=viewerSlideStep;
+    resetViewerSlide();
+    if(step!==0&&viewerIndex+step>=0&&viewerIndex+step<viewerPhotos.length){
+      viewerIndex+=step;showViewerPhoto();
+    }
+  }
+  function settleViewerSlide(step){
+    if(viewerAnimating||viewerZoom.scale>1.01)return;
+    if(step!==0&&(viewerIndex+step<0||viewerIndex+step>=viewerPhotos.length))step=0;
+    viewerAnimating=true;viewerSlideStep=step;
+    const track=$('photo-viewer-track');
+    const reduced=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Force the finger-following position to paint before the easing animation starts.
+    void track.offsetWidth;
+    track.style.transition=reduced?'none':'transform '+VIEWER_SLIDE_MS+'ms cubic-bezier(.22,.72,.24,1)';
+    setSlidePosition(-step*($('photo-viewer-stage').clientWidth||$('photo-viewer-stage').getBoundingClientRect().width||1));
+    if(reduced){finishViewerSlide();return;}
+    viewerSlideTimer=setTimeout(finishViewerSlide,VIEWER_SLIDE_MS+90);
+  }
+  function viewerSlideTransitionEnd(event){
+    if(event.target===$('photo-viewer-track')&&event.propertyName==='transform')finishViewerSlide();
+  }
   function showViewerPhoto(){
     if(viewerIndex<0||viewerIndex>=viewerPhotos.length)return;
+    resetViewerSlide();
     resetViewerZoom();
     setViewerInfo(false);
     const photo=viewerPhotos[viewerIndex];
@@ -286,6 +344,7 @@
     detailURL=URL.createObjectURL(photo.blob);
     $('detail-image').src=detailURL;
     if(oldUrl)URL.revokeObjectURL(oldUrl);
+    refreshViewerNeighbors();
     $('viewer-position').textContent=(viewerIndex+1)+' of '+viewerPhotos.length;
     $('viewer-previous').disabled=viewerIndex===0;
     $('viewer-next').disabled=viewerIndex===viewerPhotos.length-1;
@@ -305,13 +364,17 @@
     if(!$('photo-dialog').open)$('photo-dialog').showModal();
   }
   function moveViewer(step){
-    if(viewerZoom.scale>1.01)return;
+    if(viewerZoom.scale>1.01||viewerAnimating)return;
     const next=viewerIndex+step;
     if(next<0||next>=viewerPhotos.length)return;
-    viewerIndex=next;showViewerPhoto();
+    settleViewerSlide(step);
   }
   function closeDialog(){
     if($('photo-dialog').open)$('photo-dialog').close();
+    resetViewerSlide();
+    releaseViewerNeighbors();
+    $('viewer-prev-image').removeAttribute('src');
+    $('viewer-next-image').removeAttribute('src');
     if(detailURL)URL.revokeObjectURL(detailURL);
     detailURL=null;
     $('detail-image').removeAttribute('src');
@@ -348,7 +411,9 @@
     return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
   }
   function startViewerTouch(event){
+    if(viewerAnimating)return;
     if(event.touches?.length===2){
+      resetViewerSlide();
       const p=viewerMidpoint(event.touches[0],event.touches[1]);
       viewerGesture={mode:'pinch',distance:Math.max(viewerDistance(event.touches[0],event.touches[1]),1),
         startMid:p,scale:viewerZoom.scale,x:viewerZoom.x,y:viewerZoom.y};
@@ -358,7 +423,7 @@
       viewerSuppressClick=false;
       const t=event.touches[0];
       viewerGesture={mode:viewerZoom.scale>1.01?'pan':'swipe',
-        startX:t.clientX,startY:t.clientY,x:viewerZoom.x,y:viewerZoom.y};
+        startX:t.clientX,startY:t.clientY,startTime:Date.now(),x:viewerZoom.x,y:viewerZoom.y};
     }else viewerGesture=null;
   }
   function moveViewerTouch(event){
@@ -378,8 +443,13 @@
       applyViewerZoom(viewerZoom.scale,viewerGesture.x+t.clientX-viewerGesture.startX,viewerGesture.y+t.clientY-viewerGesture.startY);
       viewerSuppressClick=true;
     }else if(event.touches.length===1&&viewerGesture.mode==='swipe'){
-      if(Math.abs(event.touches[0].clientX-viewerGesture.startX)>12){
+      const dx=event.touches[0].clientX-viewerGesture.startX;
+      const dy=event.touches[0].clientY-viewerGesture.startY;
+      if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.15){
         event.preventDefault();viewerSuppressClick=true;
+        const isEdge=(dx>0&&viewerIndex===0)||(dx<0&&viewerIndex===viewerPhotos.length-1);
+        const width=$('photo-viewer-stage').clientWidth||1;
+        setSlidePosition(Math.max(-width,Math.min(width,isEdge?dx*.23:dx)));
       }
     }
   }
@@ -397,10 +467,19 @@
     if(gesture.mode!=='swipe'||event.changedTouches?.length!==1)return;
     const dx=event.changedTouches[0].clientX-gesture.startX;
     const dy=event.changedTouches[0].clientY-gesture.startY;
-    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.35){
+    const width=$('photo-viewer-stage').clientWidth||1;
+    const duration=Math.max(16,Date.now()-(gesture.startTime||Date.now()));
+    const horizontal=Math.abs(dx)>Math.abs(dy)*1.35;
+    const committed=horizontal&&(Math.abs(dx)>=Math.min(width*.23,90)||
+      (Math.abs(dx)>32&&Math.abs(dx)/duration>.55));
+    if(horizontal&&Math.abs(dx)>10){
       viewerSuppressClick=true;
-      moveViewer(dx<0?1:-1);
       if(event.cancelable)event.preventDefault();
+      const step=committed?(dx<0?1:-1):0;
+      settleViewerSlide(step);
+    }else{
+      // A slightly displaced gesture must not leave the photo track out of alignment.
+      resetViewerSlide();
     }
   }
   function tapViewerStage(event){
@@ -609,7 +688,11 @@
       $('photo-viewer-stage').addEventListener(name,event=>{if(event.cancelable)event.preventDefault();},{passive:false});
     }
     $('photo-viewer-stage').addEventListener('touchend',endViewerTouch,{passive:false});
-    $('photo-viewer-stage').addEventListener('touchcancel',()=>{viewerGesture=null;});
+    $('photo-viewer-stage').addEventListener('touchcancel',()=>{
+      if(viewerGesture?.mode==='swipe'&&!viewerAnimating)settleViewerSlide(0);
+      viewerGesture=null;
+    });
+    $('photo-viewer-track').addEventListener('transitionend',viewerSlideTransitionEnd);
     document.addEventListener('keydown',event=>{
       if(!$('photo-dialog').open)return;
       if(event.key==='ArrowLeft'||event.key==='ArrowRight'){

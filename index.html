@@ -11,8 +11,8 @@
   <meta name="description" content="Offline maintenance camera and private on-device photo library">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=3.12.0">
-  <title>Work Camera V3.12 — Clean Pinch Zoom Viewer</title>
+  <link rel="stylesheet" href="styles.css?v=3.13.0">
+  <title>Work Camera V3.13 — Smooth Photo Swipes</title>
 </head>
 <body>
 <div id="app" class="shell">
@@ -185,8 +185,12 @@
 <dialog id="photo-dialog" class="photo-viewer" aria-label="Photo viewer" aria-modal="true">
   <div class="photo-viewer-layout">
     <div id="photo-viewer-stage" class="photo-viewer-stage" aria-label="Swipe to browse, pinch with two fingers to zoom, drag to pan when enlarged; tap to hide or show controls">
+      <div id="photo-viewer-track" class="photo-viewer-track" aria-label="Photographs in current folder">
+        <div class="photo-viewer-page" aria-hidden="true"><img id="viewer-prev-image" alt=""></div>
+        <div class="photo-viewer-page"><img id="detail-image" alt="Work photo"></div>
+        <div class="photo-viewer-page" aria-hidden="true"><img id="viewer-next-image" alt=""></div>
+      </div>
       <button id="viewer-previous" type="button" class="photo-viewer-arrow" aria-label="Previous photo">‹</button>
-      <img id="detail-image" alt="Work photo">
       <button id="viewer-next" type="button" class="photo-viewer-arrow" aria-label="Next photo">›</button>
     </div>
     <header class="photo-viewer-header">
@@ -201,11 +205,11 @@
     </section>
   </div>
 </dialog>
-<script src="data/apartments.js?v=3.12.0"></script>
-<script src="photo-naming.js?v=3.12.0" defer></script>
-<script src="local-backup.js?v=3.12.0" defer></script>
-<script src="gallery-bulk.js?v=3.12.0" defer></script>
-<script src="apartment-lookup.js?v=3.12.0" defer></script>
-<script src="app.js?v=3.12.0" defer></script>
+<script src="data/apartments.js?v=3.13.0"></script>
+<script src="photo-naming.js?v=3.13.0" defer></script>
+<script src="local-backup.js?v=3.13.0" defer></script>
+<script src="gallery-bulk.js?v=3.13.0" defer></script>
+<script src="apartment-lookup.js?v=3.13.0" defer></script>
+<script src="app.js?v=3.13.0" defer></script>
 </body>
 </html>
