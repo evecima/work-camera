@@ -24,8 +24,7 @@ const ctx={
   console
 };
 vm.runInNewContext(
-  'let viewerPhotos=[],viewerIndex=-1,viewerTouch=null,selectedPhoto=null,detailURL=null;
-'+viewerCode,
+  'let viewerPhotos=[],viewerIndex=-1,viewerTouch=null,selectedPhoto=null,detailURL=null;\n'+viewerCode,
   ctx
 );
 const p=id=>({id,createdAt:Date.parse('2026-11-08T19:10:23Z'),blob:{size:1024},location:{path:'Building 3544 / Boiler Room'},backupVerifiedAt:null});
