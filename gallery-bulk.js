@@ -1,4 +1,4 @@
-/* Work Camera v3.8 — nested photo folders, multi-selection and populated locations.
+/* Work Camera v3.11 — photo browsing with a dedicated multi-select mode and swipe viewer.
  * This module reads the existing IndexedDB photo store; no schema changes or cloud calls.
  */
 (function(root){
@@ -9,7 +9,7 @@
   const selection=new Set();
   const thumbnails=[];
   let visibleIds=[],photoMap=new Map(),preparedZip=null,busy=false,api=null;
-  let folderTrail=[];
+  let folderTrail=[],selecting=false;
   function notice(message,error=false){
     $('gallery-action-message').textContent=message;
     $('gallery-action-message').classList.toggle('error',error);
@@ -30,36 +30,54 @@
   function refreshSelection(){
     for(const tile of $('gallery-grid').querySelectorAll('.photo-tile[data-photo-id]')){
       const checked=selection.has(tile.dataset.photoId);
-      tile.classList.toggle('selected',checked);
-      tile.setAttribute('aria-pressed',String(checked));
+      tile.classList.toggle('selected',selecting&&checked);
+      tile.setAttribute('aria-label',(selecting?'Select':'View')+' work photo');
+      if(selecting)tile.setAttribute('aria-pressed',String(checked));
+      else tile.removeAttribute?.('aria-pressed');
       const check=tile.querySelector('.photo-select-indicator');
-      if(check)check.textContent=checked?'✓':'';
+      if(check)check.textContent=selecting&&checked?'✓':'';
     }
     const count=selection.size;
-    $('gallery-selection-actions').classList.toggle('hide',!count);
-    $('view-gallery').classList.toggle('has-selection',count>0);
+    $('gallery-grid').classList.toggle('selecting',selecting);
+    $('gallery-selection-tools').classList.toggle('hide',!selecting);
+    $('gallery-selection-actions').classList.toggle('hide',!selecting||count===0);
+    $('view-gallery').classList.toggle('has-selection',selecting&&count>0);
+    $('gallery-select-mode').textContent=selecting?'Done':'Select';
+    $('gallery-select-mode').setAttribute('aria-pressed',String(selecting));
+    $('gallery-select-mode').disabled=busy;
     $('gallery-selected-count').textContent=count+' selected'+(count===1?'':' photos');
     $('gallery-selection-summary').textContent=count?count+' selected (across folders)':visibleIds.length?'Tap images to select':'Open a folder to select photos';
-    $('gallery-select-visible').disabled=busy||visibleIds.length===0||visibleIds.every(id=>selection.has(id));
-    $('gallery-clear-selection').disabled=busy||count===0;
-    for(const id of ['gallery-share','gallery-download','gallery-delete'])$(id).disabled=busy||count===0;
-    $('gallery-copy-details').disabled=busy||count===0;
+    $('gallery-select-visible').disabled=busy||!selecting||visibleIds.length===0||visibleIds.every(id=>selection.has(id));
+    $('gallery-clear-selection').disabled=busy||!selecting||count===0;
+    for(const id of ['gallery-share','gallery-download','gallery-delete'])$(id).disabled=busy||!selecting||count===0;
+    $('gallery-copy-details').disabled=busy||!selecting||count===0;
     $('gallery-save-zip').disabled=busy||!preparedZip;
     $('gallery-discard-zip').disabled=busy;
   }
-  function toggle(id){
+  function toggleSelectMode(){
     if(busy)return;
+    selecting=!selecting;
+    if(!selecting){selection.clear();discardZip();notice('');}
+    refreshSelection();
+  }
+  function leaveGallery(){
+    if(busy)return;
+    selecting=false;selection.clear();discardZip();notice('');
+    refreshSelection();
+  }
+  function toggle(id){
+    if(busy||!selecting)return;
     const photo=photoMap.get(id);if(!photo?.blob)return;
     selection.has(id)?selection.delete(id):selection.add(id);
     discardZip();notice('');refreshSelection();
   }
   function selectVisible(){
-    if(busy)return;
+    if(busy||!selecting)return;
     visibleIds.forEach(id=>selection.add(id));
     discardZip();notice('');refreshSelection();
   }
   function clear(){
-    if(busy)return;
+    if(busy||!selecting)return;
     selection.clear();discardZip();notice('');refreshSelection();
   }
   function summarizeLocations(photos,buildingIds,facilities){
@@ -277,6 +295,7 @@
         plan=folderPlan(filtered,filter,folderTrail,api.facilities||[]);
       }
       showFolderBar(filter);
+      $('gallery-grid').classList.toggle('photo-grid',plan.kind==='photos');
       visibleIds=[];
       $('gallery-empty').classList.toggle('hide',plan.kind==='folders'?plan.folders.length>0:plan.photos.length>0);
       if(plan.kind==='folders'){
@@ -292,8 +311,7 @@
           const cell=document.createElement('div');cell.className='photo-cell';
           const tile=document.createElement('button');tile.type='button';
           tile.className='photo-tile';tile.dataset.photoId=photo.id;
-          tile.setAttribute('aria-pressed',String(selection.has(photo.id)));
-          tile.setAttribute('aria-label','Select photo in '+folder+', '+new Date(photo.createdAt).toLocaleString());
+          tile.setAttribute('aria-label','View photo in '+folder+', '+new Date(photo.createdAt).toLocaleString());
           const img=document.createElement('img');img.src=src;img.alt='Work photo';img.loading='lazy';
           const check=document.createElement('span');check.className='photo-select-indicator';
           check.setAttribute('aria-hidden','true');check.textContent=selection.has(photo.id)?'✓':'';
@@ -303,13 +321,8 @@
           const status=document.createElement('div');status.className='tile-badge'+(photo.backupVerifiedAt?' verified':'');
           status.textContent=photo.backupVerifiedAt?'✓ Computer backup confirmed':photo.backupBatchId?'● Exported · check on computer':'● On this device only';
           caption.append(title,date);tile.append(img,check,caption,status);
-          tile.addEventListener('click',()=>toggle(photo.id));
-          const preview=document.createElement('button');preview.type='button';
-          preview.className='photo-preview-button';preview.textContent='👁';
-          preview.setAttribute('aria-label','View full photo');
-          preview.title='View photo';
-          preview.addEventListener('click',()=>api.showDetails(photo));
-          cell.append(tile,preview);grid.append(cell);
+          tile.addEventListener('click',()=>selecting?toggle(photo.id):api.showDetails(photo,photos));
+          cell.append(tile);grid.append(cell);
         }
       }
       refreshSelection();
@@ -428,6 +441,7 @@
   function init(dependencies){
     api=dependencies;
     $('gallery-show-empty').addEventListener('change',()=>void render());
+    $('gallery-select-mode').addEventListener('click',toggleSelectMode);
     $('gallery-folder-back').addEventListener('click',goBack);
     $('gallery-select-visible').addEventListener('click',selectVisible);
     $('gallery-clear-selection').addEventListener('click',clear);
@@ -441,5 +455,5 @@
     });
     refreshSelection();
   }
-  root.WC_GALLERY_BULK={init,render,release,toggle,changedFilter,isSelected:id=>selection.has(id),summarizeLocations,folderPlan};
+  root.WC_GALLERY_BULK={init,render,release,toggle,changedFilter,leaveGallery,isSelected:id=>selection.has(id),isSelecting:()=>selecting,summarizeLocations,folderPlan};
 })(window);

@@ -57,7 +57,7 @@ async function main(){
     photo('three','k2',new Blob(['third'],{type:'image/jpeg'})),
     photo('legacy','k1',null)
   ];
-  const removed=[];let allowDelete=false;let typed='';let shared=null;let copied=null;let zipCount=0;let previewed=null;
+  const removed=[];let allowDelete=false;let typed='';let shared=null;let copied=null;let zipCount=0;let previewed=null;let viewerOrder=[];
   const doc={getElementById:get,createElement:tag=>new MockElement(tag)};
   const sandbox={
     window:{WC_BACKUP:{makeZip:async batch=>{zipCount=batch.length;return new Blob(['fake-zip'],{type:'application/zip'});}}},
@@ -81,7 +81,7 @@ async function main(){
         return tx;
       }
     }),
-    showDetails:p=>{previewed=p.id;},
+    showDetails:(p,ordered)=>{previewed=p.id;viewerOrder=ordered.map(item=>item.id);},
     renderHome:async()=>{},
     locationKey:()=> 'k1',
     buildingIds:['3515','3544','3615'],
@@ -133,12 +133,29 @@ async function main(){
   assert.equal(get('gallery-grid').querySelectorAll('.photo-tile[data-photo-id]').length,2,'Only selected area reveals photos');
   assert.match(get('gallery-folder-path').textContent,/Building 3544 \/ Boiler Room/);
   const selectedTile=get('gallery-grid').querySelectorAll('.photo-tile[data-photo-id]').find(n=>n.dataset.photoId==='one');
+  assert.equal(bulk.isSelecting(),false,'Default gallery mode must be browsing');
+  assert.equal(get('gallery-select-mode').textContent,'Select');
+  assert.equal(get('gallery-selection-tools').classList.contains('hide'),true,'Bulk select tools hidden until Select');
+  assert.equal(get('gallery-grid').classList.contains('selecting'),false,'No checkmarks by default');
+  assert.equal(get('gallery-grid').children.some(n=>n.className==='photo-cell'&&n.children.some(c=>c.className==='photo-preview-button')),false,'There should be no eye overlays');
   selectedTile.click();
-  assert(bulk.isSelected('one'),'Tapping a displayed thumbnail must select it');
-  const firstCell=get('gallery-grid').children.find(n=>n.className==='photo-cell');
-  firstCell.children.find(n=>n.className==='photo-preview-button').click();
-  assert(previewed==='one'||previewed==='two','Eye button previews without changing the selection');
-  assert(bulk.isSelected('one'),'Preview should not deselect the photo');
+  assert.equal(previewed,'one','Normal photo tap opens photo viewer');
+  assert.deepEqual(Array.from(viewerOrder),['one','two'],'Viewer receives the ordered photos of this folder');
+  assert.equal(bulk.isSelected('one'),false,'Opening a photo must not select it');
+  get('gallery-select-mode').click();
+  assert.equal(bulk.isSelecting(),true,'Select activates selection mode');
+  assert.equal(get('gallery-select-mode').textContent,'Done');
+  assert.equal(get('gallery-selection-tools').classList.contains('hide'),false);
+  selectedTile.click();
+  assert(bulk.isSelected('one'),'Thumbnail taps select photos only in Select mode');
+  assert.equal(previewed,'one','Selection tap must not reopen the viewer');
+  get('gallery-select-mode').click();
+  assert.equal(bulk.isSelecting(),false,'Done leaves selection mode');
+  assert.equal(bulk.isSelected('one'),false,'Done clears selections');
+  assert(get('gallery-selection-tools').classList.contains('hide'),'Selecting UI hides again');
+  get('gallery-select-mode').click();
+  selectedTile.click();
+  assert(bulk.isSelected('one'),'Selection can be restarted');
   await back();
   assert(folders().some(n=>n.dataset.folderId==='boiler'),'Back returns to area folders');
   await back();
@@ -185,6 +202,10 @@ async function main(){
   assert(photos.some(p=>p.id==='three'),'Unselected photo must remain');
   assert(photos.some(p=>p.id==='legacy'),'Legacy entry must remain');
   assert.equal(get('gallery-selected-count').textContent,'0 selected photos');
+  assert.equal(get('gallery-select-mode').textContent,'Done','Delete still works while selecting');
+  get('gallery-select-mode').click();
+  assert.equal(bulk.isSelecting(),false,'Done resets after deletion');
+  assert.equal(get('gallery-selection-actions').classList.contains('hide'),true,'Action bar hidden after Done');
   assert.equal(labelFor('building:3544'),null,'Removing the last photo hides its building automatically');
   assert.match(labelFor('building:3615'),/1 photo/,'Unchanged building count remains');
   const school=new Blob(['school'],{type:'image/jpeg'});
@@ -225,6 +246,6 @@ async function main(){
   assert.deepEqual(Array.from(facility.photos,p=>p.id),['school1']);
   const legacy=bulk.folderPlan([...fake,{id:'no-blob',blob:null,location:{group:'buildings',building:'3525',area:'apartment',unit:'22C'}}],'building:3525',[{kind:'area',id:'apartment'},{kind:'unit',id:'22C'}],[]);
   assert.equal(legacy.photos.length,2,'Metadata-only records should not inflate photo counts');
-  console.log('PASS: Nested folders, back navigation, leaf-only photo selection, counts, bulk share, ZIP and delete');
+  console.log('PASS: Normal tap previews, Select/Done controls checkmarks, nested folders, batch share, ZIP and protected deletion');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
