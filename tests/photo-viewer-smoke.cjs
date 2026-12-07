@@ -59,11 +59,14 @@ assert.equal(get('photo-dialog').open,false);
 assert.equal(get('detail-image').src,undefined);
 assert(revoked.includes('blob:view-6'),'Viewer must revoke its active image URL on close');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-for(const id of ['photo-dialog','viewer-position','viewer-previous','viewer-next','photo-viewer-stage','detail-image','close-dialog']){
+for(const id of ['photo-dialog','viewer-position','viewer-previous','viewer-next','viewer-share','photo-viewer-stage','detail-image','close-dialog']){
   assert(html.includes('id="'+id+'"'),'Missing photo viewer control '+id);
 }
 assert(!html.includes('id="select-preview-photo"'),'Photo view should not have a selection button');
 assert(code.includes("addEventListener('touchstart',startViewerTouch"),'Touch events must be wired');
 assert(code.includes("addEventListener('touchend',endViewerTouch"),'Touch swipe completion must be wired');
 assert(code.includes("event.key==='ArrowLeft'||event.key==='ArrowRight'"),'Keyboard previous/next support required');
+assert(code.includes("navigator.share({files:[file]})"),'Viewer Share must send one original named file, without separate text');
+assert(code.includes("$('viewer-share').addEventListener('click',shareViewerPhoto)"),'Viewer Share button must be wired');
+
 console.log('PASS: Full-screen viewer navigates photos by swipe and buttons, respects folder order, cleans object URLs');
