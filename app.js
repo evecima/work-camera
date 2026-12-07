@@ -432,6 +432,7 @@
   async function setView(view){
     if(view==='camera'&&!state.confirmed){view='locations';$('open-camera').focus();}
     if(currentView==='camera'&&view!=='camera')stopContinuousCamera();
+    if(currentView==='gallery'&&view!=='gallery')window.WC_GALLERY_BULK.leaveGallery();
     currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
     if(view==='camera')updatePath();if(view==='gallery')await renderGallery();else{releaseUrls();window.WC_GALLERY_BULK.release();}if(view==='settings')await renderSettings();if(view==='home')await renderHome();
   }
