@@ -60,6 +60,11 @@
     if(!selecting){selection.clear();discardZip();notice('');}
     refreshSelection();
   }
+  function leaveGallery(){
+    if(busy)return;
+    selecting=false;selection.clear();discardZip();notice('');
+    refreshSelection();
+  }
   function toggle(id){
     if(busy||!selecting)return;
     const photo=photoMap.get(id);if(!photo?.blob)return;
@@ -450,5 +455,5 @@
     });
     refreshSelection();
   }
-  root.WC_GALLERY_BULK={init,render,release,toggle,changedFilter,isSelected:id=>selection.has(id),isSelecting:()=>selecting,summarizeLocations,folderPlan};
+  root.WC_GALLERY_BULK={init,render,release,toggle,changedFilter,leaveGallery,isSelected:id=>selection.has(id),isSelecting:()=>selecting,summarizeLocations,folderPlan};
 })(window);
