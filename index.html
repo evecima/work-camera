@@ -11,8 +11,8 @@
   <meta name="description" content="Offline maintenance camera and private on-device photo library">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=3.10.1">
-  <title>Work Camera V3.10 — WhatsApp Share Captions</title>
+  <link rel="stylesheet" href="styles.css?v=3.11.0">
+  <title>Work Camera V3.11 — Swipe Photo Viewer</title>
 </head>
 <body>
 <div id="app" class="shell">
@@ -105,7 +105,7 @@
     </section>
 
     <section id="view-gallery" class="view" aria-labelledby="gallery-title">
-      <div class="section-heading"><h2 id="gallery-title">My Photos</h2><p>Open a building, then an area or apartment to browse photos. Tap photos to select; use the eye icon to preview.</p></div>
+      <div class="section-heading gallery-heading"><div><h2 id="gallery-title">My Photos</h2><p>Open a folder and tap a photo to view. Swipe to see the next or previous photo.</p></div><button type="button" class="btn btn-secondary" id="gallery-select-mode" aria-pressed="false">Select</button></div>
       <div class="gallery-toolbar"><select id="gallery-filter" aria-label="Filter gallery"><option value="all">All locations</option><option value="current">Current location</option></select><span id="photo-count">0 photos</span></div>
       <div class="gallery-location-options">
         <label class="gallery-show-empty-label" for="gallery-show-empty"><input id="gallery-show-empty" type="checkbox"> Show empty buildings</label>
@@ -115,10 +115,10 @@
         <button type="button" id="gallery-folder-back" class="btn btn-secondary" hidden>← Back</button>
         <div id="gallery-folder-path" class="gallery-folder-path" aria-live="polite">All locations</div>
       </div>
-      <div class="gallery-selection-tools">
+      <div class="gallery-selection-tools hide" id="gallery-selection-tools">
         <button type="button" class="btn btn-secondary" id="gallery-select-visible">Select visible</button>
         <button type="button" class="btn btn-secondary" id="gallery-clear-selection">Clear</button>
-        <span id="gallery-selection-summary" role="status">Tap images to select</span>
+        <span id="gallery-selection-summary" role="status">Select photos</span>
       </div>
       <p id="gallery-action-message" class="gallery-action-message" role="status" aria-live="polite"></p>
       <div id="gallery-grid" class="gallery-grid"></div>
@@ -182,16 +182,28 @@
     <button type="button" class="nav-item" data-view="settings"><span>📦</span><small>Backup</small></button>
   </nav>
 </div>
-<dialog id="photo-dialog" aria-label="Photo details">
-  <div class="dialog-inner"><div class="dialog-head"><strong>Photo details</strong><button id="close-dialog" type="button" aria-label="Close">✕</button></div>
-  <img id="detail-image" alt="Work photo preview"><div id="detail-info"></div>
-  <div class="dialog-actions"><button id="select-preview-photo" class="btn btn-primary" type="button">✓ Select photo</button></div><p class="hint">Select one or more photos in My Photos to share, download or delete them together.</p></div>
+<dialog id="photo-dialog" class="photo-viewer" aria-label="Photo viewer" aria-modal="true">
+  <div class="photo-viewer-layout">
+    <header class="photo-viewer-header">
+      <button id="close-dialog" class="photo-viewer-close" type="button" aria-label="Back to photos">‹ Back</button>
+      <span id="viewer-position" role="status" aria-live="polite">1 of 1</span>
+    </header>
+    <div id="photo-viewer-stage" class="photo-viewer-stage" aria-label="Swipe left or right to browse photos">
+      <button id="viewer-previous" type="button" class="photo-viewer-arrow" aria-label="Previous photo">‹</button>
+      <img id="detail-image" alt="Work photo">
+      <button id="viewer-next" type="button" class="photo-viewer-arrow" aria-label="Next photo">›</button>
+    </div>
+    <footer class="photo-viewer-footer">
+      <div id="detail-info" aria-live="polite"></div>
+      <p class="photo-viewer-hint">Swipe left or right for the next photo.</p>
+    </footer>
+  </div>
 </dialog>
-<script src="data/apartments.js?v=3.10.1"></script>
-<script src="photo-naming.js?v=3.10.1" defer></script>
-<script src="local-backup.js?v=3.10.1" defer></script>
-<script src="gallery-bulk.js?v=3.10.1" defer></script>
-<script src="apartment-lookup.js?v=3.10.1" defer></script>
-<script src="app.js?v=3.10.1" defer></script>
+<script src="data/apartments.js?v=3.11.0"></script>
+<script src="photo-naming.js?v=3.11.0" defer></script>
+<script src="local-backup.js?v=3.11.0" defer></script>
+<script src="gallery-bulk.js?v=3.11.0" defer></script>
+<script src="apartment-lookup.js?v=3.11.0" defer></script>
+<script src="app.js?v=3.11.0" defer></script>
 </body>
 </html>
