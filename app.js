@@ -277,6 +277,22 @@
     $('detail-image').removeAttribute('src');
     selectedPhoto=null;viewerPhotos=[];viewerIndex=-1;viewerTouch=null;
   }
+  function shareViewerPhoto(){
+    const photo=selectedPhoto;
+    if(!photo?.blob)return;
+    try{
+      const name=window.WC_PHOTO_NAMING?.photoFileName(photo)||photo.filename||'work-photo.jpg';
+      const type=photo.blob.type||photo.mime||'image/jpeg';
+      const file=new File([photo.blob],name,{type});
+      if(typeof navigator.share!=='function'||typeof navigator.canShare!=='function'||!navigator.canShare({files:[file]})){
+        alert('This iPhone cannot share this photo directly. Return to My Photos, tap Select, and use Download.');
+        return;
+      }
+      Promise.resolve(navigator.share({files:[file]})).catch(error=>{
+        if(error?.name!=='AbortError')alert('Could not share photo: '+(error?.message||error));
+      });
+    }catch(error){alert('Could not prepare photo for sharing: '+(error?.message||error));}
+  }
   function startViewerTouch(event){
     if(event.touches?.length!==1){viewerTouch=null;return;}
     viewerTouch={x:event.touches[0].clientX,y:event.touches[0].clientY};
@@ -473,6 +489,7 @@
     $('photo-dialog').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
     $('viewer-previous').addEventListener('click',()=>moveViewer(-1));
     $('viewer-next').addEventListener('click',()=>moveViewer(1));
+    $('viewer-share').addEventListener('click',shareViewerPhoto);
     $('photo-viewer-stage').addEventListener('touchstart',startViewerTouch,{passive:true});
     $('photo-viewer-stage').addEventListener('touchend',endViewerTouch,{passive:true});
     $('photo-viewer-stage').addEventListener('touchcancel',()=>{viewerTouch=null;});
