@@ -317,7 +317,13 @@
     const photo=viewerPhotos[viewerIndex];
     if(!photo)return;
     selectedPhoto=photo;
-    updateViewerInformation();
+    $('viewer-position').textContent=(viewerIndex+1)+' of '+viewerPhotos.length;
+    $('viewer-previous').disabled=viewerIndex===0;
+    $('viewer-next').disabled=viewerIndex===viewerPhotos.length-1;
+    $('detail-info').textContent=photo.location.path+' · '+new Date(photo.createdAt).toLocaleString()+
+      ' · '+((photo.size||0)/1024/1024).toFixed(2)+' MB · '+
+      (photo.backupVerifiedAt?'Computer backup confirmed':'On this device — backup not confirmed')+
+      ' · '+(window.WC_PHOTO_NAMING?window.WC_PHOTO_NAMING.photoFileName(photo):photo.filename||'Work photo');
   }
   function rotateViewerPages(step){
     const track=$('photo-viewer-track');
@@ -411,13 +417,7 @@
     $('detail-image').src=detailURL;
     if(oldUrl)URL.revokeObjectURL(oldUrl);
     refreshViewerNeighbors();
-    $('viewer-position').textContent=(viewerIndex+1)+' of '+viewerPhotos.length;
-    $('viewer-previous').disabled=viewerIndex===0;
-    $('viewer-next').disabled=viewerIndex===viewerPhotos.length-1;
-    $('detail-info').textContent=photo.location.path+' · '+new Date(photo.createdAt).toLocaleString()+
-      ' · '+((photo.size||0)/1024/1024).toFixed(2)+' MB · '+
-      (photo.backupVerifiedAt?'Computer backup confirmed':'On this device — backup not confirmed')+
-      ' · '+(window.WC_PHOTO_NAMING?window.WC_PHOTO_NAMING.photoFileName(photo):photo.filename||'Work photo');
+    updateViewerInformation();
   }
   function showDetails(photo,orderedPhotos){
     if(!photo?.blob)return;
