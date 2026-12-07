@@ -1,4 +1,4 @@
-# Work Camera V3.12.0 — private, local-only iPhone photo library
+# Work Camera V3.13.0 — private, local-only iPhone photo library
 
 **Independent PWA. Apartment Finder (`evecima/gb-af-tool`) remains unchanged.** Live app: https://evecima.github.io/work-camera/
 
@@ -35,6 +35,14 @@ Work_Camera_2026-11-06_wc-....zip
 ├── Facilities/3613 - Montessori School/<date>_<id>_WC_....jpg
 └── manifest.json
 ```
+
+## Finger-following photo transitions (v3.13)
+
+- In **My Photos**, a normal horizontal swipe now physically moves the visible image **with your finger**, while the neighboring image slides into the frame. The current picture is not replaced until the easing movement finishes, avoiding the abrupt jump of the previous viewer.
+- The viewer keeps **only the current photo and its immediate neighbors** in a temporary three-panel slide track. At the first or last photo, the drag has a small elastic resistance and returns to the same image. Short swipes snap back; committed swipes ease into the adjacent picture (approximately 275 milliseconds, using GPU-friendly CSS transforms).
+- **Pinch-to-zoom and one-finger panning while enlarged remain separate**: the photo cannot change while zoomed in. Pinch back to normal size to swipe between images. The Info sheet, original descriptive filenames, single-file Share, nested building folders and bulk selection workflow remain unchanged.
+- When **Reduce Motion** is enabled in iOS accessibility, slide animation is bypassed. All previous/next actions still work. Object URLs for previous/next pictures are released when the viewer closes or the current photo changes.
+- No local photo blobs, IndexedDB structure, backups, catalog, photo metadata or Apartment Finder source files are modified. Automated gesture tests exercise slide progress, slide completion, bounce boundaries, zoom safety and resource cleanup; real iPhone acceptance testing remains required.
 
 ## Clean full-screen viewer and natural zoom (v3.12)
 
