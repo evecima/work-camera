@@ -3,7 +3,7 @@
  */
 (() => {
   'use strict';
-  const APP_VERSION='3.13.0';
+  const APP_VERSION='3.13.1';
   const apartments = Array.isArray(window.WC_APARTMENTS) ? window.WC_APARTMENTS : [];
   const residential = [...new Set(apartments.map(x => String(x.building)))].sort((a,b)=>Number(a)-Number(b));
   const boilers = new Set(['3514','3515','3544','3545','3570','3595','3615','3645','3685','3715','3720','3735','3770','3775','3825','3845']);
@@ -40,7 +40,7 @@
   let preparedExport=null, preparingExport=false, savingExport=false;
   let viewerPhotos=[],viewerIndex=-1,viewerGesture=null;
   let viewerZoom={scale:1,x:0,y:0},viewerControlsVisible=true,viewerSuppressClick=false;
-  let viewerSlideUrls=[],viewerAnimating=false,viewerSlideStep=0,viewerSlideTimer=null;
+  let viewerSlideUrls={prev:null,next:null},viewerAnimating=false,viewerSlideStep=0,viewerSlideTimer=null;
   const MAX_BATCH_BYTES=70*1024*1024, MAX_BATCH_PHOTOS=80;
   function validState(){
     const areas=allowedAreas(state.building); if(!areas.includes(state.area))state.area=areas[0];
@@ -293,28 +293,94 @@
     setSlidePosition(0);
   }
   function releaseViewerNeighbors(){
-    for(const url of viewerSlideUrls)URL.revokeObjectURL(url);
-    viewerSlideUrls=[];
+    for(const url of Object.values(viewerSlideUrls))if(url)URL.revokeObjectURL(url);
+    viewerSlideUrls={prev:null,next:null};
+  }
+  function loadViewerNeighbor(side){
+    const img=$(side==='prev'?'viewer-prev-image':'viewer-next-image');
+    if(viewerSlideUrls[side])URL.revokeObjectURL(viewerSlideUrls[side]);
+    viewerSlideUrls[side]=null;
+    const photo=viewerPhotos[viewerIndex+(side==='prev'?-1:1)];
+    if(photo?.blob){
+      const url=URL.createObjectURL(photo.blob);
+      viewerSlideUrls[side]=url;
+      img.src=url;img.style.visibility='visible';
+    }else{
+      img.removeAttribute('src');img.style.visibility='hidden';
+    }
   }
   function refreshViewerNeighbors(){
-    releaseViewerNeighbors();
-    for(const [step,id] of [[-1,'viewer-prev-image'],[1,'viewer-next-image']]){
-      const img=$(id),photo=viewerPhotos[viewerIndex+step];
-      if(photo?.blob){
-        const url=URL.createObjectURL(photo.blob);
-        viewerSlideUrls.push(url);
-        img.src=url;img.style.visibility='visible';
-      }else{
-        img.removeAttribute('src');img.style.visibility='hidden';
-      }
+    loadViewerNeighbor('prev');
+    loadViewerNeighbor('next');
+  }
+  function updateViewerInformation(){
+    const photo=viewerPhotos[viewerIndex];
+    if(!photo)return;
+    selectedPhoto=photo;
+    updateViewerInformation();
+  }
+  function rotateViewerPages(step){
+    const track=$('photo-viewer-track');
+    const previous=$('viewer-prev-image');
+    const current=$('detail-image');
+    const following=$('viewer-next-image');
+    // Keep the already-decoded incoming image DOM node on-screen.
+    // The outgoing and incoming nodes must NOT be reassigned Blob URLs or
+    // Safari may briefly paint the old picture when the track recenters.
+    if(step===1){
+      track.appendChild(previous.parentElement);
+      if(viewerSlideUrls.prev)URL.revokeObjectURL(viewerSlideUrls.prev);
+      viewerSlideUrls.prev=detailURL;
+      detailURL=viewerSlideUrls.next;
+      viewerSlideUrls.next=null;
+    }else{
+      track.insertBefore(following.parentElement,track.firstChild);
+      if(viewerSlideUrls.next)URL.revokeObjectURL(viewerSlideUrls.next);
+      viewerSlideUrls.next=detailURL;
+      detailURL=viewerSlideUrls.prev;
+      viewerSlideUrls.prev=null;
     }
+    previous.removeAttribute('id');
+    current.removeAttribute('id');
+    following.removeAttribute('id');
+    if(step===1){
+      current.id='viewer-prev-image';
+      following.id='detail-image';
+      previous.id='viewer-next-image';
+    }else{
+      following.id='viewer-prev-image';
+      previous.id='detail-image';
+      current.id='viewer-next-image';
+    }
+    const pages=track.children;
+    for(let i=0;i<pages.length;i++)pages[i].setAttribute('aria-hidden',i===1?'false':'true');
+    $('viewer-prev-image').alt='';
+    $('detail-image').alt='Work photo';
+    $('viewer-next-image').alt='';
   }
   function finishViewerSlide(){
     if(!viewerAnimating)return;
     const step=viewerSlideStep;
-    resetViewerSlide();
+    if(viewerSlideTimer!==null)clearTimeout(viewerSlideTimer);
+    viewerSlideTimer=null;
+    viewerAnimating=false;viewerSlideStep=0;
+    const track=$('photo-viewer-track');
+    track.style.transition='none';
     if(step!==0&&viewerIndex+step>=0&&viewerIndex+step<viewerPhotos.length){
-      viewerIndex+=step;showViewerPhoto();
+      // Previously V3.13 centered the OLD photo and changed the IMG.src,
+      // producing the unpleasant visible snap at the end of each swipe.
+      // Now rotate the three existing, already-rendered DOM pages instead:
+      // the incoming picture remains the EXACT same element at the same
+      // screen location as the transform is reset.
+      rotateViewerPages(step);
+      viewerIndex+=step;
+      setSlidePosition(0);
+      resetViewerZoom();
+      setViewerInfo(false);
+      loadViewerNeighbor(step===1?'next':'prev');
+      updateViewerInformation();
+    }else{
+      setSlidePosition(0);
     }
   }
   function settleViewerSlide(step){
