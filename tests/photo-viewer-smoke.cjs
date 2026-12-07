@@ -67,7 +67,7 @@ finish();assert.equal(get('viewer-position').textContent,'1 of 3');
 assert.match(get('photo-viewer-track').style.transform,/-33\.333333%/);
 // Edge swipe resists instead of exposing an imaginary fourth photo.
 ts([t(180,230)]);tm([t(340,232)]);
-assert.match(get('photo-viewer-track').style.transform,/36\.8px/,'First-photo overscroll should have resistance');
+assert(Math.abs(Number(get('photo-viewer-track').style.transform.match(/\+ ([0-9.]+)px/)[1])-36.8)<1e-6,'First-photo overscroll should have resistance');
 te([t(340,232)]);finish();
 assert.equal(get('viewer-position').textContent,'1 of 3');
 // Vertical gestures must never switch pictures.
