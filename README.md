@@ -1,4 +1,4 @@
-# Work Camera V3.13.0 — private, local-only iPhone photo library
+# Work Camera V3.13.1 — private, local-only iPhone photo library
 
 **Independent PWA. Apartment Finder (`evecima/gb-af-tool`) remains unchanged.** Live app: https://evecima.github.io/work-camera/
 
@@ -35,6 +35,14 @@ Work_Camera_2026-11-06_wc-....zip
 ├── Facilities/3613 - Montessori School/<date>_<id>_WC_....jpg
 └── manifest.json
 ```
+
+## Seamless end-of-swipe fix (v3.13.1)
+
+The V3.13 carousel could show a visible snap at the **end** of a horizontal swipe. Its transition-end handler briefly recentered the old middle image and replaced the bitmap with the new one. In WebKit, the replacement could produce a flash or movement that looked unnatural.
+
+V3.13.1 fixes the underlying issue by **rotating the already-rendered three photo pages in the DOM**. The incoming decoded image stays the exact same element in the viewport throughout the end-of-transition re-center, while only the offscreen next neighbor is reloaded. The outgoing image is kept as the adjacent previous image, and Blob URLs are retired only when their photos leave the three-page window. The transition end event is primary; a more generous timer remains a fallback in case iOS drops the event.
+
+The original finger-following slide, 1×–5× pinch zoom, drag pan on magnified images, optional Info, sharing, nested folders and backup all remain unchanged. No photos or IndexedDB records are modified.
 
 ## Finger-following photo transitions (v3.13)
 
