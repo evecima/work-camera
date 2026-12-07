@@ -3,7 +3,7 @@
  */
 (() => {
   'use strict';
-  const APP_VERSION='3.11.0';
+  const APP_VERSION='3.12.0';
   const apartments = Array.isArray(window.WC_APARTMENTS) ? window.WC_APARTMENTS : [];
   const residential = [...new Set(apartments.map(x => String(x.building)))].sort((a,b)=>Number(a)-Number(b));
   const boilers = new Set(['3514','3515','3544','3545','3570','3595','3615','3645','3685','3715','3720','3735','3770','3775','3825','3845']);
@@ -38,7 +38,8 @@
   let currentView='home'; let databasePromise=null; let urls=[]; let detailURL=null; let selectedPhoto=null;
   let cameraMode='native',continuousStream=null,continuousOpening=0,continuousShooting=false,continuousCount=0;
   let preparedExport=null, preparingExport=false, savingExport=false;
-  let viewerPhotos=[],viewerIndex=-1,viewerTouch=null;
+  let viewerPhotos=[],viewerIndex=-1,viewerGesture=null;
+  let viewerZoom={scale:1,x:0,y:0},viewerControlsVisible=true,viewerSuppressClick=false;
   const MAX_BATCH_BYTES=70*1024*1024, MAX_BATCH_PHOTOS=80;
   function validState(){
     const areas=allowedAreas(state.building); if(!areas.includes(state.area))state.area=areas[0];
@@ -240,8 +241,45 @@
   async function renderGallery(){
     return window.WC_GALLERY_BULK.render();
   }
+  function setViewerInfo(open){
+    const panel=$('viewer-info-panel');
+    panel.hidden=!open;
+    $('viewer-info-toggle').setAttribute('aria-expanded',String(open));
+    if(open)setViewerControls(true);
+  }
+  function setViewerControls(visible){
+    viewerControlsVisible=visible;
+    $('photo-dialog').classList.toggle('photo-viewer-controls-hidden',!visible);
+    if(!visible){
+      $('viewer-info-panel').hidden=true;
+      $('viewer-info-toggle').setAttribute('aria-expanded','false');
+    }
+  }
+  function resetViewerZoom(){
+    viewerZoom={scale:1,x:0,y:0};
+    viewerGesture=null;
+    $('detail-image').style.transform='';
+  }
+  function zoomLimits(scale){
+    const stage=$('photo-viewer-stage'),img=$('detail-image');
+    const width=stage.clientWidth||stage.getBoundingClientRect().width||1;
+    const height=stage.clientHeight||stage.getBoundingClientRect().height||1;
+    const naturalW=img.naturalWidth||width,naturalH=img.naturalHeight||height;
+    const ratio=Math.min(width/naturalW,height/naturalH);
+    const fittedW=naturalW*ratio,fittedH=naturalH*ratio;
+    return {maxX:Math.max(0,(fittedW*scale-width)/2),maxY:Math.max(0,(fittedH*scale-height)/2)};
+  }
+  function applyViewerZoom(scale,x,y){
+    const next=Math.max(1,Math.min(5,scale));
+    if(next<=1.01){viewerZoom={scale:1,x:0,y:0};$('detail-image').style.transform='';return;}
+    const bounds=zoomLimits(next);
+    viewerZoom={scale:next,x:Math.max(-bounds.maxX,Math.min(bounds.maxX,x)),y:Math.max(-bounds.maxY,Math.min(bounds.maxY,y))};
+    $('detail-image').style.transform='translate3d('+viewerZoom.x+'px,'+viewerZoom.y+'px,0) scale('+viewerZoom.scale+')';
+  }
   function showViewerPhoto(){
     if(viewerIndex<0||viewerIndex>=viewerPhotos.length)return;
+    resetViewerZoom();
+    setViewerInfo(false);
     const photo=viewerPhotos[viewerIndex];
     selectedPhoto=photo;
     const oldUrl=detailURL;
@@ -261,11 +299,13 @@
     viewerPhotos=(Array.isArray(orderedPhotos)?orderedPhotos:[photo]).filter(p=>p?.blob&&p.blob.size);
     viewerIndex=viewerPhotos.findIndex(p=>p.id===photo.id);
     if(viewerIndex<0){viewerPhotos=[photo];viewerIndex=0;}
-    viewerTouch=null;
+    viewerSuppressClick=false;
+    setViewerControls(true);
     showViewerPhoto();
     if(!$('photo-dialog').open)$('photo-dialog').showModal();
   }
   function moveViewer(step){
+    if(viewerZoom.scale>1.01)return;
     const next=viewerIndex+step;
     if(next<0||next>=viewerPhotos.length)return;
     viewerIndex=next;showViewerPhoto();
@@ -275,7 +315,10 @@
     if(detailURL)URL.revokeObjectURL(detailURL);
     detailURL=null;
     $('detail-image').removeAttribute('src');
-    selectedPhoto=null;viewerPhotos=[];viewerIndex=-1;viewerTouch=null;
+    resetViewerZoom();
+    setViewerInfo(false);
+    setViewerControls(true);
+    selectedPhoto=null;viewerPhotos=[];viewerIndex=-1;viewerSuppressClick=false;
   }
   function shareViewerPhoto(){
     const photo=selectedPhoto;
@@ -293,16 +336,79 @@
       });
     }catch(error){alert('Could not prepare photo for sharing: '+(error?.message||error));}
   }
+  function viewerTouchPoint(touch){
+    const rect=$('photo-viewer-stage').getBoundingClientRect();
+    return {x:touch.clientX-rect.left-rect.width/2,y:touch.clientY-rect.top-rect.height/2};
+  }
+  function viewerDistance(t1,t2){
+    return Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
+  }
+  function viewerMidpoint(t1,t2){
+    const a=viewerTouchPoint(t1),b=viewerTouchPoint(t2);
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  }
   function startViewerTouch(event){
-    if(event.touches?.length!==1){viewerTouch=null;return;}
-    viewerTouch={x:event.touches[0].clientX,y:event.touches[0].clientY};
+    if(event.touches?.length===2){
+      const p=viewerMidpoint(event.touches[0],event.touches[1]);
+      viewerGesture={mode:'pinch',distance:Math.max(viewerDistance(event.touches[0],event.touches[1]),1),
+        startMid:p,scale:viewerZoom.scale,x:viewerZoom.x,y:viewerZoom.y};
+      viewerSuppressClick=true;
+    }else if(event.touches?.length===1){
+      const t=event.touches[0];
+      viewerGesture={mode:viewerZoom.scale>1.01?'pan':'swipe',
+        startX:t.clientX,startY:t.clientY,x:viewerZoom.x,y:viewerZoom.y};
+    }else viewerGesture=null;
+  }
+  function moveViewerTouch(event){
+    if(!viewerGesture)return;
+    if(event.touches.length===2&&viewerGesture.mode==='pinch'){
+      event.preventDefault();
+      const [a,b]=event.touches;
+      const currentMid=viewerMidpoint(a,b);
+      const nextScale=viewerGesture.scale*viewerDistance(a,b)/viewerGesture.distance;
+      const ratio=nextScale/viewerGesture.scale;
+      applyViewerZoom(nextScale,
+        currentMid.x-(viewerGesture.startMid.x-viewerGesture.x)*ratio,
+        currentMid.y-(viewerGesture.startMid.y-viewerGesture.y)*ratio);
+    }else if(event.touches.length===1&&viewerGesture.mode==='pan'){
+      event.preventDefault();
+      const t=event.touches[0];
+      applyViewerZoom(viewerZoom.scale,viewerGesture.x+t.clientX-viewerGesture.startX,viewerGesture.y+t.clientY-viewerGesture.startY);
+      viewerSuppressClick=true;
+    }else if(event.touches.length===1&&viewerGesture.mode==='swipe'){
+      if(Math.abs(event.touches[0].clientX-viewerGesture.startX)>12){
+        event.preventDefault();viewerSuppressClick=true;
+      }
+    }
   }
   function endViewerTouch(event){
-    if(!viewerTouch||event.changedTouches?.length!==1)return;
-    const dx=event.changedTouches[0].clientX-viewerTouch.x;
-    const dy=event.changedTouches[0].clientY-viewerTouch.y;
-    viewerTouch=null;
-    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.35)moveViewer(dx<0?1:-1);
+    if(event.touches?.length===1&&viewerGesture?.mode==='pinch'){
+      const t=event.touches[0];
+      viewerGesture={mode:viewerZoom.scale>1.01?'pan':'ignore',startX:t.clientX,startY:t.clientY,x:viewerZoom.x,y:viewerZoom.y};
+      return;
+    }
+    if(event.touches?.length) return;
+    const gesture=viewerGesture;
+    viewerGesture=null;
+    if(!gesture)return;
+    if(gesture.mode==='pinch'||gesture.mode==='pan'||gesture.mode==='ignore'){viewerSuppressClick=true;return;}
+    if(gesture.mode!=='swipe'||event.changedTouches?.length!==1)return;
+    const dx=event.changedTouches[0].clientX-gesture.startX;
+    const dy=event.changedTouches[0].clientY-gesture.startY;
+    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.35){
+      viewerSuppressClick=true;
+      moveViewer(dx<0?1:-1);
+      if(event.cancelable)event.preventDefault();
+    }
+  }
+  function tapViewerStage(event){
+    if(event.target.closest?.('button'))return;
+    if(viewerSuppressClick){viewerSuppressClick=false;return;}
+    if(!$('viewer-info-panel').hidden){setViewerInfo(false);return;}
+    setViewerControls(!viewerControlsVisible);
+  }
+  function toggleViewerInfo(){
+    setViewerInfo($('viewer-info-panel').hidden);
   }
   function localImages(all){return all.filter(p=>p.blob&&p.blob.size>0);}
   function pendingBatch(all){
@@ -490,9 +596,13 @@
     $('viewer-previous').addEventListener('click',()=>moveViewer(-1));
     $('viewer-next').addEventListener('click',()=>moveViewer(1));
     $('viewer-share').addEventListener('click',shareViewerPhoto);
+    $('viewer-info-toggle').addEventListener('click',toggleViewerInfo);
+    $('viewer-info-close').addEventListener('click',()=>setViewerInfo(false));
+    $('photo-viewer-stage').addEventListener('click',tapViewerStage);
     $('photo-viewer-stage').addEventListener('touchstart',startViewerTouch,{passive:true});
-    $('photo-viewer-stage').addEventListener('touchend',endViewerTouch,{passive:true});
-    $('photo-viewer-stage').addEventListener('touchcancel',()=>{viewerTouch=null;});
+    $('photo-viewer-stage').addEventListener('touchmove',moveViewerTouch,{passive:false});
+    $('photo-viewer-stage').addEventListener('touchend',endViewerTouch,{passive:false});
+    $('photo-viewer-stage').addEventListener('touchcancel',()=>{viewerGesture=null;});
     document.addEventListener('keydown',event=>{
       if(!$('photo-dialog').open)return;
       if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
