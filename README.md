@@ -1,4 +1,4 @@
-# Work Camera V3.11.0 — private, local-only iPhone photo library
+# Work Camera V3.12.0 — private, local-only iPhone photo library
 
 **Independent PWA. Apartment Finder (`evecima/gb-af-tool`) remains unchanged.** Live app: https://evecima.github.io/work-camera/
 
@@ -36,10 +36,18 @@ Work_Camera_2026-11-06_wc-....zip
 └── manifest.json
 ```
 
+## Clean full-screen viewer and natural zoom (v3.12)
+
+- In **My Photos**, tap a picture to see it on a full-screen black canvas. The former permanent bottom footer with location/date/time/file name and Share has been removed.
+- **ⓘ Info** on the top bar reveals an on-demand, dismissible overlay with the same stored details: building, area/apartment, recorded date/time, file size, backup confirmation, and descriptive export filename. **Share this photo** is within that overlay. Nothing is deleted or moved from the original photo records.
+- **Pinch outward/inward with two fingers** to enlarge/reduce an image between 1× and 5×. With the photo zoomed in, **drag with one finger to pan**. The app suppresses previous/next navigation while zoomed to avoid accidental changes. Pinching back to 1× restores horizontal swipe between photos in the open folder.
+- Tap the photo once to **hide the top controls**, then again to restore them. Tap the image while Info is open to dismiss the information overlay. Back returns to the gallery; changing photos or closing the viewer resets zoom.
+- Viewer touch gestures are handled locally in the PWA. Touch handling must be checked on the actual iPhone; screenshots or simulated gesture tests alone cannot prove real-device interaction.
+
 ## iPhone Photos-style browsing and selection (v3.11)
 
 - **Browse mode (default):** after opening a location folder, the gallery uses a compact three-column photo grid with no permanent eye icons, check circles or bulk action bar. Tap any thumbnail to open the **full-screen photo viewer**.
-- **Photo viewer:** swipe left or right to view the next/previous image **within the current folder**. On-screen arrows and keyboard Left/Right also work. **Back** closes the viewer without changing the selected folder; the viewer shows the current position, photo location, save date/time, export filename and backup status. **Share this photo** sends only one named image file to the iPhone share sheet (including the Print option if available); no extra text bubbles are created by Work Camera.
+- **Photo viewer:** swipe left or right to view the next/previous image **within the current folder**. Keyboard Left/Right remains supported, and arrows are available on pointer-based devices. Back closes the viewer without changing the selected folder. The location, save date/time, filename, backup status, and single-photo Share control live in the optional **ⓘ Info** overlay, not below the photo.
 - **Select mode:** press **Select** at the top of My Photos. Only then are selection circles, **Select visible**, **Clear**, and batch Share/Download/Delete shown. Tapping a photo in this mode selects/deselects it rather than opening the viewer. **Done** exits selection mode, clears the temporary selection and restores direct photo viewing. Existing multi-select across folders, ZIP generation, copy details and protected deletion remain available while selecting.
 - The displayed folder structure and original photos in IndexedDB are **not changed**. On leaving My Photos, temporary selections reset. Neither the standalone Apartment Finder tool nor camera capture modes or weekly backup routines change.
 
