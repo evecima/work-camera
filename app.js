@@ -603,6 +603,11 @@
     $('photo-viewer-stage').addEventListener('click',tapViewerStage);
     $('photo-viewer-stage').addEventListener('touchstart',startViewerTouch,{passive:true});
     $('photo-viewer-stage').addEventListener('touchmove',moveViewerTouch,{passive:false});
+    // Safari also emits proprietary gesture events for a pinch. Prevent page-level zoom
+    // while the gallery handles its own magnification inside the full-screen viewer.
+    for(const name of ['gesturestart','gesturechange']){
+      $('photo-viewer-stage').addEventListener(name,event=>{if(event.cancelable)event.preventDefault();},{passive:false});
+    }
     $('photo-viewer-stage').addEventListener('touchend',endViewerTouch,{passive:false});
     $('photo-viewer-stage').addEventListener('touchcancel',()=>{viewerGesture=null;});
     document.addEventListener('keydown',event=>{
