@@ -354,6 +354,8 @@
         startMid:p,scale:viewerZoom.scale,x:viewerZoom.x,y:viewerZoom.y};
       viewerSuppressClick=true;
     }else if(event.touches?.length===1){
+      // Clear suppression on a fresh tap after a previous swipe or pinch.
+      viewerSuppressClick=false;
       const t=event.touches[0];
       viewerGesture={mode:viewerZoom.scale>1.01?'pan':'swipe',
         startX:t.clientX,startY:t.clientY,x:viewerZoom.x,y:viewerZoom.y};
