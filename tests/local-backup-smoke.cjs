@@ -48,7 +48,7 @@ async function test(){
   assert(!html.includes('src="onedrive.js"'),'No cloud connector should run');
   assert(html.includes('id="file-camera"')&&html.includes('capture="environment"'),'System camera capture required');
   assert(html.includes('id="file-import"'),'Manual import path is required for advanced Apple Camera shots');
-  for(const id of ['gallery-share','gallery-download','gallery-delete','gallery-select-visible','gallery-clear-selection','gallery-save-zip','gallery-selection-actions','select-preview-photo'])
+  for(const id of ['gallery-share','gallery-download','gallery-delete','gallery-select-visible','gallery-clear-selection','gallery-save-zip','gallery-selection-actions','gallery-select-mode','viewer-previous','viewer-next','viewer-position','photo-viewer-stage'])
     assert(html.includes('id="'+id+'"'),'Missing gallery action: '+id);
   assert(!html.includes('id="share-photo"')&&!html.includes('id="delete-photo"'),'Bulk actions should replace the old per-photo action buttons');
   assert(!html.includes('id="camera-video"'),'Remove custom getUserMedia camera viewfinder');
@@ -59,14 +59,18 @@ async function test(){
   vm.runInNewContext(bulk,bulkContext);
   assert(typeof bulkContext.window.WC_GALLERY_BULK?.init==='function','Bulk gallery module must export initialization');
   assert(typeof bulkContext.window.WC_GALLERY_BULK?.render==='function','Bulk gallery module must export renderer');
-  assert(bulk.includes("tile.addEventListener('click',()=>toggle(photo.id))"),'Tapping a thumbnail must select rather than preview');
-  assert(bulk.includes("preview.addEventListener('click',()=>api.showDetails(photo))"),'Preview button must open photo details');
+  assert(bulk.includes("tile.addEventListener('click',()=>selecting?toggle(photo.id):api.showDetails(photo,photos))"),'Normal tap opens viewer; Select mode taps toggle selection');
+  assert(!bulk.includes('photo-preview-button'),'Eye overlay must be removed');
+  assert(bulk.includes("$('gallery-select-mode').addEventListener('click',toggleSelectMode)"),'Select button must activate checkmarks');
+  assert(!html.includes('id="select-preview-photo"'),'Viewer must not include selection control');
+  assert(app.includes('function endViewerTouch(event)'),'Photo viewer must support swiping');
+  assert(app.includes('function moveViewer(step)'),'Photo viewer must support previous/next navigation');
   assert(bulk.includes('root.WC_BACKUP.makeZip(photos)'),'Multiple downloads must produce an offline ZIP');
   assert(bulk.includes("prompt('Type DELETE"),'Batch delete must demand typed confirmation');
   assert(bulk.includes('photos.filter(p=>!p.backupVerifiedAt)'),'Unverified photos require a specific warning');
   assert(bulk.includes("store.delete(photo.id)"),'Batch delete must target only explicitly selected records');
   assert(!bulk.includes('indexedDB.deleteDatabase('),'Never destroy the photo database');
-  assert(html.indexOf('gallery-bulk.js?v=3.10.1')<html.indexOf('app.js?v=3.10.1'),'Gallery module must load before app');
+  assert(html.indexOf('gallery-bulk.js?v=3.11.0')<html.indexOf('app.js?v=3.11.0'),'Gallery module must load before app');
   assert(app.includes("$('file-camera').click()"),'Location confirmation should launch system capture immediately');
   const nativeCaptureHandler=app.slice(app.indexOf("$('open-camera').addEventListener"),app.indexOf("$('open-continuous').addEventListener"));
   assert(!nativeCaptureHandler.includes('getUserMedia'),'Native mode must not start the web camera');
@@ -93,19 +97,19 @@ async function test(){
   assert(app.includes('buildingIds,facilities});'),'Gallery needs the unchanged building/facilities catalog');
   assert(!app.includes("for(const b of buildingIds)$('gallery-filter').append"),'Gallery must not append every empty building at startup');
   for(const script of ['app.js','local-backup.js','data/apartments.js'])
-    assert(html.includes(script+'?v=3.10.1'),'Versioned JS needed: '+script);
-  assert(html.includes('styles.css?v=3.10.1'),'Versioned CSS required');
-  assert(html.indexOf('photo-naming.js?v=3.10.1')<html.indexOf('local-backup.js?v=3.10.1'),'Naming must load before ZIP module');
-  assert(html.indexOf('photo-naming.js?v=3.10.1')<html.indexOf('gallery-bulk.js?v=3.10.1'),'Naming must load before gallery sharing');
-  assert(app.includes("const APP_VERSION='3.10.1'"),'Runtime build must identify the executable JS version');
+    assert(html.includes(script+'?v=3.11.0'),'Versioned JS needed: '+script);
+  assert(html.includes('styles.css?v=3.11.0'),'Versioned CSS required');
+  assert(html.indexOf('photo-naming.js?v=3.11.0')<html.indexOf('local-backup.js?v=3.11.0'),'Naming must load before ZIP module');
+  assert(html.indexOf('photo-naming.js?v=3.11.0')<html.indexOf('gallery-bulk.js?v=3.11.0'),'Naming must load before gallery sharing');
+  assert(app.includes("const APP_VERSION='3.11.0'"),'Runtime build must identify the executable JS version');
   assert(app.includes('createdTimezoneOffsetMinutes:new Date(createdAt).getTimezoneOffset()'),'New photos must retain capture-time timezone offset');
   assert(app.includes("window.location.replace(address.href)"),'Refresh should navigate without changing storage');
   assert(!app.includes('indexedDB.deleteDatabase('),'Updating must never delete the photo database');
   const worker=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
-  assert(worker.includes("work-camera-shell-v3.10.1"),'New SW version required');
-  assert(worker.includes('gallery-bulk.js?v=3.10.1'),'Offline cache must contain the multi-select gallery module');
-  assert(worker.includes('photo-naming.js?v=3.10.1'),'Offline cache must include descriptive photo name generator');
-  assert(worker.includes('apartment-lookup.js?v=3.10.1'),'Offline cache must contain the direct apartment finder');
+  assert(worker.includes("work-camera-shell-v3.11.0"),'New SW version required');
+  assert(worker.includes('gallery-bulk.js?v=3.11.0'),'Offline cache must contain the multi-select gallery module');
+  assert(worker.includes('photo-naming.js?v=3.11.0'),'Offline cache must include descriptive photo name generator');
+  assert(worker.includes('apartment-lookup.js?v=3.11.0'),'Offline cache must contain the direct apartment finder');
   assert(worker.includes("fetch(event.request,{cache:'no-store'})"),'Online fetch must bypass HTTP cache');
   assert(worker.includes("cache.match('./index.html')"),'Offline fallback must remain available');
   assert(!worker.includes('indexedDB'),'SW must not modify photos');
