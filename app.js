@@ -400,7 +400,9 @@
     track.style.transition=reduced?'none':'transform '+VIEWER_SLIDE_MS+'ms cubic-bezier(.22,.72,.24,1)';
     setSlidePosition(-step*($('photo-viewer-stage').clientWidth||$('photo-viewer-stage').getBoundingClientRect().width||1));
     if(reduced){finishViewerSlide();return;}
-    viewerSlideTimer=setTimeout(finishViewerSlide,VIEWER_SLIDE_MS+90);
+    // This is a safety fallback only. Allow iOS extra time to dispatch
+    // transitionend before considering the animation finished.
+    viewerSlideTimer=setTimeout(finishViewerSlide,VIEWER_SLIDE_MS+450);
   }
   function viewerSlideTransitionEnd(event){
     if(event.target===$('photo-viewer-track')&&event.propertyName==='transform')finishViewerSlide();
