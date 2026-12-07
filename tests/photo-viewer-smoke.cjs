@@ -132,7 +132,7 @@ ts([t(95,230),t(285,230)]);tm([t(165,230),t(215,230)]);te([t(165,230),t(215,230)
 assert.equal(get('detail-image').style.transform,'');
 ctx.moveViewer(-1);finish();assert.equal(get('viewer-position').textContent,'3 of 4');
 // Metadata remains private in Info.
-ctx.setViewerInfo(true);tap();assert.equal(get('viewer-info-panel').hidden,true);
+ctx.setViewerInfo(true);ts([t(210,290)]);te([t(210,290)]);tap();assert.equal(get('viewer-info-panel').hidden,true);
 ts([t(210,290)]);te([t(210,290)]);tap();assert.equal(get('photo-dialog').classList.contains('photo-viewer-controls-hidden'),true);
 tap();assert.equal(get('photo-dialog').classList.contains('photo-viewer-controls-hidden'),false);
 const last=get('detail-image').src;
