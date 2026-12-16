@@ -111,18 +111,21 @@
     if(busy||!trail.length)return;
     trail.pop();void render();
   }
-  function open(video){
-    if(busy||!video?.blob)return;
-    close();
-    current=video;currentUrl=URL.createObjectURL(video.blob);
-    const player=$('work-video-player');
-    player.src=currentUrl;
+  function refreshVideoDetails(video){
     $('video-detail-info').textContent=(video.location?.path||'Unknown location')+
       ' · Saved in Work Camera: '+new Date(video.createdAt).toLocaleString()+
       ' · '+(video.blob.size/1024/1024).toFixed(1)+' MB · '+videoFileName(video)+
       ' · '+(video.backupVerifiedAt?'Computer backup verified':'Computer backup NOT verified');
     $('video-verify').disabled=!!video.backupVerifiedAt;
     $('video-verify').textContent=video.backupVerifiedAt?'✓ Backup verified':'✓ Verify computer backup';
+  }
+  function open(video){
+    if(busy||!video?.blob)return;
+    close();
+    current=video;currentUrl=URL.createObjectURL(video.blob);
+    const player=$('work-video-player');
+    player.src=currentUrl;
+    refreshVideoDetails(video);
     notice('');
     if(!$('video-dialog').open)$('video-dialog').showModal();
   }
@@ -164,7 +167,7 @@
     try{
       const updated={...current,backupVerifiedAt:Date.now()};
       await api.updateVideo(updated);
-      current=updated;open(updated);
+      current=updated;refreshVideoDetails(updated);
       await render();await api.renderHome();
       notice('Computer backup marked verified. The original video remains on this iPhone.');
     }catch(error){notice('Could not confirm backup: '+describeError(error),true);}
