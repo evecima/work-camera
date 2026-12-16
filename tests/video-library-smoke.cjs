@@ -32,7 +32,7 @@ async function run(){
   const sandbox={window:{},document:doc,Date,Blob,File,Map,Set,TextEncoder,
     URL:{createObjectURL:()=> 'blob:work-video-'+(++n),revokeObjectURL:url=>revoked.push(url)},
     navigator:{share:args=>{shared=args;return Promise.resolve();},canShare:()=>true},
-    confirm:()=>confirmed,prompt:()=>typed,setTimeout,clearTimeout,console};
+    confirm:()=>confirmed,prompt:()=>typed,setTimeout:(fn,ms)=>ms>=60000?0:setTimeout(fn,ms),clearTimeout,console};
   for(const name of ['photo-naming.js','gallery-bulk.js','video-library.js'])
     vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../'+name),'utf8'),sandbox,{filename:name});
   const mod=sandbox.window.WC_VIDEO_LIBRARY;
