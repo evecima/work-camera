@@ -11,23 +11,24 @@
   <meta name="description" content="Offline maintenance camera and private on-device photo library">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=3.13.1">
+  <link rel="stylesheet" href="styles.css?v=3.14.0">
   <title>Work Camera V3.13.1 — Seamless Photo Transitions</title>
 </head>
 <body>
 <div id="app" class="shell">
   <header class="header">
-    <div class="brand"><div class="brand-icon">📸</div><div><h1>Work Camera</h1><p>GREENBRIER · PHOTO MANAGER</p></div></div>
+    <div class="brand"><div class="brand-icon">📸</div><div><h1>Work Camera</h1><p>GREENBRIER · PHOTO & VIDEO MANAGER</p></div></div>
     <div class="header-status" id="headerStatus" title="Storage mode">ON DEVICE</div>
   </header>
-  <div class="warning" id="backup-warning" role="note"><strong>Photos stay on this iPhone.</strong> They are not uploaded to any cloud. Export a ZIP to your computer regularly: local web-app storage is not a permanent backup.</div>
+  <div class="warning" id="backup-warning" role="note"><strong>Photos and videos stay on this iPhone.</strong> They are not uploaded to any cloud. Export photos by ZIP and videos as original files to your computer regularly. Local web-app storage is not a permanent backup.</div>
 
   <main>
     <section id="view-home" class="view active" aria-labelledby="home-title">
-      <div class="section-heading"><h2 id="home-title">Work Camera</h2><p>Your work photos, separate from Apple Photos.</p></div>
+      <div class="section-heading"><h2 id="home-title">Work Camera</h2><p>Your work photos and videos, organized by location.</p></div>
       <div class="home-grid">
         <button type="button" class="home-action" id="home-take-photo"><span aria-hidden="true">📸</span><strong>Take Photo</strong><small>Choose building and area</small></button>
         <button type="button" class="home-action" id="home-my-photos"><span aria-hidden="true">🖼️</span><strong>My Photos</strong><small>Browse work photo folders</small></button>
+        <button type="button" class="home-action" id="home-my-videos"><span aria-hidden="true">🎥</span><strong>My Videos</strong><small>Play and back up work videos</small></button>
       </div>
       <div class="info-card home-card"><h3>📱 Saved on this device</h3><p id="home-summary">Checking work photos…</p></div>
       <button type="button" class="btn btn-secondary btn-large" id="home-backup">📦 Weekly backup to computer</button>
@@ -65,10 +66,11 @@
         <label>FACILITY</label>
         <div id="facilities" class="facility-list" role="group" aria-label="Select facility"></div>
       </div>
-      <div class="destination"><small>PHOTO DESTINATION</small><div>📁 <span id="selected-path"></span></div></div>
+      <div class="destination"><small>PHOTO / VIDEO DESTINATION</small><div>📁 <span id="selected-path"></span></div></div>
       <button type="button" id="open-camera" class="btn btn-primary btn-large">📸 &nbsp; iPhone Camera · One photo</button>
       <button type="button" id="open-continuous" class="btn btn-secondary btn-large" style="margin-top:12px">📷 Continuous Camera · Several photos</button>
-      <p class="hint">iPhone Camera offers the system capture interface. Continuous Camera stays open for consecutive shots but has fewer camera controls.</p>
+      <button type="button" id="open-video" class="btn btn-secondary btn-large" style="margin-top:12px">🎥 Record Video · With audio</button>
+      <p class="hint">Record Video uses the iPhone system camera. After accepting the clip, it is saved locally under the selected building, area or apartment. Record short clips to limit storage use.</p>
     </section>
 
     <section id="view-camera" class="view" aria-labelledby="camera-title">
@@ -83,6 +85,10 @@
         <input type="file" id="file-camera" accept="image/*" capture="environment" aria-label="Open iPhone camera" class="visually-hidden">
         <label for="file-import" class="btn btn-secondary btn-large native-camera-label">＋ Import from Photos</label>
         <input type="file" id="file-import" accept="image/*" aria-label="Import photo from Apple Photos" class="visually-hidden">
+        <label for="file-video" class="btn btn-secondary btn-large native-camera-label">🎥 Record Video · With audio</label>
+        <input type="file" id="file-video" accept="video/*" capture="environment" aria-label="Record video with iPhone camera" class="visually-hidden">
+        <label for="file-video-import" class="btn btn-secondary btn-large native-camera-label">＋ Import Video from Photos or Files</label>
+        <input type="file" id="file-video-import" accept="video/*,.mov,.mp4,.m4v,.webm" aria-label="Import existing work video" class="visually-hidden">
         <p class="native-camera-note">The system decides which camera controls are available here. For advanced Camera modes, take the photo in Apple's Camera app and import it afterward. Imported photos also remain in Apple Photos.</p>
       </div>
       <div id="continuous-camera-panel" class="continuous-camera-panel hide" aria-label="Continuous photo capture">
@@ -98,9 +104,10 @@
         <p class="hint">Each tap saves a photo while this camera remains open. To use the complete iPhone capture controls, close this mode and select iPhone Camera.</p>
         <canvas id="continuous-canvas" class="hide"></canvas>
       </div>
-      <div class="destination destination-camera"><small>PHOTOS GO TO</small><div>📁 <span id="camera-path"></span></div></div>
+      <div class="destination destination-camera"><small>PHOTOS / VIDEOS GO TO</small><div>📁 <span id="camera-path"></span></div></div>
       <div class="notification" id="camera-message" role="status" aria-live="polite"></div>
       <button type="button" id="camera-view-gallery" class="btn btn-secondary btn-large">🖼️ View My Photos</button>
+      <button type="button" id="camera-view-videos" class="btn btn-secondary btn-large" style="margin-top:10px">🎥 View My Videos</button>
       <p class="hint">With iPhone Camera, iOS returns here after Use Photo. For uninterrupted capture choose Continuous Camera. Review saved pictures in My Photos.</p>
     </section>
 
@@ -142,6 +149,19 @@
       <div id="gallery-empty" class="empty"><span>🖼️</span><h3>No photos yet</h3><p>Choose a location, open the camera and take a photo.</p></div>
     </section>
 
+    <section id="view-videos" class="view" aria-labelledby="videos-title">
+      <div class="section-heading"><h2 id="videos-title">My Videos</h2><p>Open a building, area, or apartment to play the original videos saved on this device.</p></div>
+      <div class="video-library-summary" id="video-library-summary" role="status">Checking local video library…</div>
+      <div class="gallery-folder-bar">
+        <button type="button" id="video-folder-back" class="btn btn-secondary" hidden>← Back</button>
+        <div id="video-folder-path" class="gallery-folder-path" aria-live="polite">All locations</div>
+      </div>
+      <p id="video-library-notice" class="gallery-action-message" role="status" aria-live="polite"></p>
+      <div id="video-library-grid" class="video-library-grid"></div>
+      <div id="video-library-empty" class="empty hide"><span>🎥</span><h3>No videos yet</h3><p>Select a building or apartment, then tap Record Video. Videos are stored separately from your photos.</p></div>
+      <p class="hint">Videos are private local files. To back them up, open each video and select Share / Save to Files or Download, then verify the copy on your computer. Photo ZIP backups do not include videos.</p>
+    </section>
+
     <section id="view-settings" class="view" aria-labelledby="settings-title">
       <div class="section-heading"><h2 id="settings-title">Weekly Backup</h2><p>Export to your computer, verify, then free iPhone storage.</p></div>
       <div class="info-card">
@@ -171,6 +191,7 @@
         <button type="button" class="btn btn-danger" id="clear-backed-up" disabled>Delete verified local photos</button>
       </div>
       <p id="backup-message" class="backup-message" role="status" aria-live="polite"></p>
+      <div class="info-card"><h3>🎥 Video backup — separate from photo ZIP</h3><p id="video-backup-summary">Checking local videos…</p><p>Videos are not included in photo ZIP backups. Open My Videos and export each original MOV/MP4 to Files or a computer. Mark verified only after opening the saved copy. Video deletion always requires confirmation.</p><button type="button" class="btn btn-secondary btn-large" id="backup-view-videos">🎥 Open My Videos</button></div>
       <div class="info-card"><h3>🔐 Privacy & safety</h3><p>No photos are uploaded from Work Camera. Use only approved workplace images and follow your employer's photo policies. Keep a second copy on another drive when possible.</p></div>
     </section>
   </main>
@@ -178,10 +199,26 @@
   <nav class="bottom-nav" aria-label="Main navigation">
     <button type="button" class="nav-item active" data-view="home"><span>⌂</span><small>Home</small></button>
     <button type="button" class="nav-item" data-view="locations"><span>📷</span><small>Take Photo</small></button>
-    <button type="button" class="nav-item" data-view="gallery"><span>▦</span><small>My Photos</small></button>
+    <button type="button" class="nav-item" data-view="gallery"><span>▦</span><small>Photos</small></button>
+    <button type="button" class="nav-item" data-view="videos"><span>🎥</span><small>Videos</small></button>
     <button type="button" class="nav-item" data-view="settings"><span>📦</span><small>Backup</small></button>
   </nav>
 </div>
+<dialog id="video-dialog" class="video-viewer" aria-label="Video player" aria-modal="true">
+  <div class="video-dialog-content">
+    <div class="dialog-head"><strong>Work Video</strong><button type="button" id="video-dialog-close" aria-label="Close video">✕</button></div>
+    <video id="work-video-player" controls playsinline preload="metadata" aria-label="Work video playback"></video>
+    <div id="video-detail-info" class="video-detail-info" role="status"></div>
+    <div class="video-dialog-actions">
+      <button type="button" id="video-share" class="btn btn-primary">↗ Share / Save to Files</button>
+      <button type="button" id="video-download" class="btn btn-secondary">↓ Download video</button>
+      <button type="button" id="video-verify" class="btn btn-secondary">✓ Verify computer backup</button>
+      <button type="button" id="video-delete" class="btn btn-danger">Delete video</button>
+    </div>
+    <p class="hint">Saving or sharing alone does not confirm a backup. First open the exported video on your computer. Recorded time shown is when Work Camera saved it.</p>
+    <p id="video-dialog-status" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
 <dialog id="photo-dialog" class="photo-viewer" aria-label="Photo viewer" aria-modal="true">
   <div class="photo-viewer-layout">
     <div id="photo-viewer-stage" class="photo-viewer-stage" aria-label="Swipe to browse, pinch with two fingers to zoom, drag to pan when enlarged; tap to hide or show controls">
@@ -205,11 +242,12 @@
     </section>
   </div>
 </dialog>
-<script src="data/apartments.js?v=3.13.1"></script>
-<script src="photo-naming.js?v=3.13.1" defer></script>
-<script src="local-backup.js?v=3.13.1" defer></script>
-<script src="gallery-bulk.js?v=3.13.1" defer></script>
-<script src="apartment-lookup.js?v=3.13.1" defer></script>
-<script src="app.js?v=3.13.1" defer></script>
+<script src="data/apartments.js?v=3.14.0"></script>
+<script src="photo-naming.js?v=3.14.0" defer></script>
+<script src="local-backup.js?v=3.14.0" defer></script>
+<script src="gallery-bulk.js?v=3.14.0" defer></script>
+<script src="video-library.js?v=3.14.0" defer></script>
+<script src="apartment-lookup.js?v=3.14.0" defer></script>
+<script src="app.js?v=3.14.0" defer></script>
 </body>
 </html>
