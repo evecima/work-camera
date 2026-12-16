@@ -1,4 +1,4 @@
-# Work Camera V3.13.1 — Deploy and iPhone acceptance checklist
+# Work Camera V3.14.0 — Deploy and iPhone acceptance checklist
 
 ## Deployment
 
@@ -9,11 +9,21 @@ The GitHub repository is `evecima/work-camera`, and GitHub Pages publishes `main
 
 No Azure, OneDrive or Apple Developer configuration is required for the local-only release.
 
+## Video recording acceptance — V3.14
+
+1. Open the installed Work Camera and confirm Home shows **V3.14.0**. **Do not uninstall the PWA or clear Safari data** to refresh, because local photos and videos live in IndexedDB. Use **Update app**.
+2. Choose a safe test building and area or a test apartment. Tap **Record Video · With audio**. iOS should open the system video camera, allow video recording and audio, and return after the user accepts the clip. Camera controls vary by iOS version.
+3. Verify a success notification with the **same selected location**, then open **My Videos** from Home or the bottom tab. Navigate Building → Area → Apartment; the clip should appear only in the correct folder. Check it plays and the sound is audible. Record a second brief clip, and import a short existing MOV or MP4 to verify both paths.
+4. Open the clip and check that its information includes building, area/apartment, local **Work Camera saved** time, file size, and descriptive .mov/.mp4 filename. Try **Share / Save to Files**, use the iOS Files action to save a copy, and check that only one file is shared. As an alternative use **Download video**, then check the actual file exists. Video files must retain their original bytes (no conversion).
+5. Transfer the saved clip to a computer and actually play it. Only then use **Verify computer backup** and confirm the badge updates. Test cancellation of deletion and that an incorrect string **cannot** delete the clip; optionally delete a disposable test video by typing `DELETE`. No photos or unrelated videos should be changed.
+6. Test a video larger than 250 MiB: saving must be rejected with an explanatory message. Test quota/storage failure if safely possible; errors must not falsely claim a video was stored. Note that photo **Weekly Backup** ZIPs are unchanged and **do not include videos**.
+7. Verify the original **My Photos**, system single-photo camera, continuous camera, photo swipe, zoom, direct apartment lookup, and photo ZIP backup still work as before. On Safari, another open Work Camera tab can block the IndexedDB v2 upgrade; close old tabs and reopen if prompted.
+
 ## iPhone setup
 
 1. Open the public URL using **Safari** on the iPhone.
 2. Use the Share menu to **Add to Home Screen**. Keep exactly one icon named **Work Camera**.
-3. Open the installed app and check that Home shows **Take Photo** and **My Photos** and **Running version: V3.13.1**. If it does not, keep your photographs and troubleshoot the stale application cache without uninstalling.
+3. Open the installed app and check that Home shows **Take Photo** and **My Photos** and **Running version: V3.14.0**. If it does not, keep your photographs and troubleshoot the stale application cache without uninstalling.
 4. In **Choose location → Buildings**, under the Building selector, enter `422` (or `422A`) in **Find Apartment Directly**. Tap the matching **Apt 422A — Building 3544** row. Check that Building, Area=Apartment, apartment dropdown and photo destination all update. Repeat with `166`, expected Building 3695 / Apt 166A. Enter `999` or `422B` and confirm no building is invented. Changing the Building manually must still work and reset the quick search.
 5. Choose a harmless test location and tap **iPhone Camera · One photo**. Capture and accept a photo; verify you return to the Work Camera capture page without Photo Details. Then try **Continuous Camera · Several photos**: grant permission, take three shots, verify the viewfinder stays open and close it.
 6. In **My Photos**, verify **All locations** shows building folders instead of thumbnails. Open a building, then **Boiler Room** or **Hallways**, and verify only photos from that area appear. Use **← Back** to return to the categories, then the buildings. For an apartment building, open **Apartments → Apt 22C → photos** (or an apartment with real test photos) and check photo counts at each level. Check **Select visible** is disabled on folder listings and only selects images inside the opened photo folder. Then open the location selector. By default, confirm that only buildings/facilities with actual photos are shown, each with a count, plus All locations and Current location. Toggle **Show empty buildings** to display zero-photo buildings as well. Toggle off to hide them again. Confirm Take Photo still lists all buildings. Then tap two or more thumbnails and check their selection rings. Use the eye button to preview without changing selection. Try **Select visible**, **Clear**, and switching filters while keeping selections.

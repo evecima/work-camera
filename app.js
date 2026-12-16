@@ -3,7 +3,7 @@
  */
 (() => {
   'use strict';
-  const APP_VERSION='3.13.1';
+  const APP_VERSION='3.14.0';
   const apartments = Array.isArray(window.WC_APARTMENTS) ? window.WC_APARTMENTS : [];
   const residential = [...new Set(apartments.map(x => String(x.building)))].sort((a,b)=>Number(a)-Number(b));
   const boilers = new Set(['3514','3515','3544','3545','3570','3595','3615','3645','3685','3715','3720','3735','3770','3775','3825','3845']);
@@ -145,10 +145,29 @@
     if(databasePromise)return databasePromise;
     databasePromise=new Promise((resolve,reject)=>{
       if(!window.indexedDB){reject(new Error('Photo storage is unavailable in this browser.'));return;}
-      const req=indexedDB.open('work-camera-v1',1);
-      req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('photos')){const store=db.createObjectStore('photos',{keyPath:'id'});store.createIndex('createdAt','createdAt');}};
-      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('IndexedDB unavailable'));
-    });return databasePromise;
+      // Non-destructive schema upgrade: retain the entire existing photos store,
+      // and add a separate video store. NEVER delete or recreate photos.
+      const req=indexedDB.open('work-camera-v1',2);
+      req.onupgradeneeded=()=>{
+        const db=req.result;
+        if(!db.objectStoreNames.contains('photos')){
+          const store=db.createObjectStore('photos',{keyPath:'id'});
+          store.createIndex('createdAt','createdAt');
+        }
+        if(!db.objectStoreNames.contains('videos')){
+          const store=db.createObjectStore('videos',{keyPath:'id'});
+          store.createIndex('createdAt','createdAt');
+        }
+      };
+      req.onsuccess=()=>{
+        const db=req.result;
+        db.onversionchange=()=>{db.close();databasePromise=null;};
+        resolve(db);
+      };
+      req.onerror=()=>reject(req.error||new Error('IndexedDB unavailable'));
+      req.onblocked=()=>reject(new Error('Storage upgrade is blocked. Close other Work Camera windows and reopen this one. No photos were removed.'));
+    }).catch(error=>{databasePromise=null;throw error;});
+    return databasePromise;
   }
   async function addPhoto(blob, filename){
     const db=await openDb(); const location=currentSnapshot();
@@ -158,6 +177,49 @@
     return photo;
   }
   async function listPhotos(){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction('photos','readonly');const r=tx.objectStore('photos').getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.createdAt-a.createdAt));r.onerror=()=>reject(r.error);});}
+  async function addVideo(blob,filename){
+    const db=await openDb(),location=currentSnapshot(),createdAt=Date.now();
+    const video={
+      id:typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():String(createdAt)+'-'+Math.random().toString(36).slice(2),
+      createdAt,createdTimezoneOffsetMinutes:new Date(createdAt).getTimezoneOffset(),
+      filename:filename||'work-video.mov',mime:blob.type||'video/quicktime',size:blob.size,
+      blob,location,status:'local-only'
+    };
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('videos','readwrite');
+      tx.objectStore('videos').add(video);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Video storage failed.'));
+      tx.onabort=()=>reject(tx.error||new Error('Video save was interrupted.'));
+    });
+    return video;
+  }
+  async function listVideos(){
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('videos','readonly');
+      const req=tx.objectStore('videos').getAll();
+      req.onsuccess=()=>resolve(req.result.sort((a,b)=>b.createdAt-a.createdAt));
+      req.onerror=()=>reject(req.error||new Error('Cannot read videos.'));
+    });
+  }
+  async function updateVideo(video){
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('videos','readwrite');
+      tx.objectStore('videos').put(video);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Cannot update video.'));
+      tx.onabort=()=>reject(tx.error||new Error('Update canceled.'));
+    });
+  }
+  async function deleteVideo(id){
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('videos','readwrite');
+      tx.objectStore('videos').delete(id);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Cannot delete video.'));
+      tx.onabort=()=>reject(tx.error||new Error('Deletion canceled.'));
+    });
+  }
   async function updatePhoto(photo){const db=await openDb();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(photo);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
   async function getPhoto(id){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction('photos','readonly');const req=tx.objectStore('photos').get(id);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});}
   async function deletePhoto(id){const db=await openDb();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
@@ -170,6 +232,22 @@
       notify('✓ Photo saved: '+photo.location.path+'. Take another photo or open My Photos to review it.');
       return photo;
     }catch(e){notify('Could not save photo: '+e.message,true);return null;}
+  }
+  async function saveVideo(file){
+    if(!window.WC_VIDEO_LIBRARY){notify('Video tools did not load. Your existing photos are safe.',true);return null;}
+    const check=window.WC_VIDEO_LIBRARY.validateVideo(file);
+    if(!check.ok){notify(check.error,true);return null;}
+    notify('Saving video locally… Do not close Work Camera.');
+    try{
+      const video=await addVideo(file,file.name);
+      notify('✓ Video saved under '+video.location.path+'. Open My Videos to play and back up the clip.');
+      return video;
+    }catch(error){
+      const quota=error?.name==='QuotaExceededError';
+      notify(quota?'Could not save video: iPhone web-app storage is full. Trim the clip or free space AFTER backing up your photos/videos.':
+        'Could not save video: '+(error?.message||error)+'. Check the original in Apple Photos or Files.',true);
+      return null;
+    }
   }
   function stopContinuousCamera(){
     continuousOpening++;
@@ -580,9 +658,15 @@
     $('confirm-backup').disabled=!$('backup-checked').checked||$('confirm-backup').dataset.available!=='true';
   }
   async function renderHome(){
-    try{const all=localImages(await listPhotos());const pending=all.filter(p=>!p.backupVerifiedAt).length;
+    try{
+      const [photos,videos]=await Promise.all([listPhotos(),listVideos()]);
+      const all=localImages(photos),pending=all.filter(p=>!p.backupVerifiedAt).length;
       $('home-summary').textContent=all.length+' photo(s) on this iPhone · '+pending+' awaiting confirmed computer backup.';
-    }catch(e){$('home-summary').textContent='Cannot read local photo library: '+e.message;}
+      $('home-video-summary').textContent=videos.length+' video(s) saved locally · '+videos.filter(v=>!v.backupVerifiedAt).length+' without verified computer backup.';
+    }catch(e){
+      $('home-summary').textContent='Cannot read local photo/video library: '+e.message;
+      $('home-video-summary').textContent='Could not check video storage.';
+    }
   }
   async function renderSettings(){
     try{
@@ -601,6 +685,9 @@
       if(!preparedExport)$('backup-ready').textContent=pending.length
         ? 'An exported batch is waiting for computer verification. Re-export it if needed.'
         : 'Prepare a ZIP, then tap Save / Share ZIP.';
+      const videos=await listVideos();
+      $('video-backup-summary').textContent=videos.length+' video(s) · '+
+        videos.filter(v=>!v.backupVerifiedAt).length+' without verified computer backup.';
     }catch(e){backupMessage('Could not read storage: '+e.message,true);}
   }
   async function prepareBackup(){
@@ -704,8 +791,9 @@
     if(view==='camera'&&!state.confirmed){view='locations';$('open-camera').focus();}
     if(currentView==='camera'&&view!=='camera')stopContinuousCamera();
     if(currentView==='gallery'&&view!=='gallery')window.WC_GALLERY_BULK.leaveGallery();
+    if(currentView==='videos'&&view!=='videos')window.WC_VIDEO_LIBRARY.close();
     currentView=view;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
-    if(view==='camera')updatePath();if(view==='gallery')await renderGallery();else{releaseUrls();window.WC_GALLERY_BULK.release();}if(view==='settings')await renderSettings();if(view==='home')await renderHome();
+    if(view==='camera')updatePath();if(view==='gallery')await renderGallery();else{releaseUrls();window.WC_GALLERY_BULK.release();}if(view==='videos')await window.WC_VIDEO_LIBRARY.render();if(view==='settings')await renderSettings();if(view==='home')await renderHome();
   }
   function init(){
     $('runtime-version').textContent='V'+APP_VERSION;
@@ -726,6 +814,7 @@
     ['buildings','facilities'].forEach(g=>$('mode-'+g).addEventListener('click',()=>{state.group=g;markChanged();renderGroup();}));
     $('open-camera').addEventListener('click',()=>{state.confirmed=true;persist();void setView('camera');stopContinuousCamera();notify('');$('file-camera').click();});
     $('open-continuous').addEventListener('click',()=>{state.confirmed=true;persist();void setView('camera');void startContinuousCamera();});
+    $('open-video').addEventListener('click',()=>{state.confirmed=true;persist();void setView('camera');stopContinuousCamera();notify('');$('file-video').click();});
     $('change-location').addEventListener('click',()=>setView('locations'));
     $('camera-view-gallery').addEventListener('click',()=>setView('gallery'));
     $('camera-start-continuous').addEventListener('click',()=>void startContinuousCamera());
@@ -735,6 +824,10 @@
     window.addEventListener('pagehide',stopContinuousCamera);
     $('file-camera').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(file)await saveBlob(file,file.name);});
     $('file-import').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(file)await saveBlob(file,file.name);});
+    $('file-video').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(file)await saveVideo(file);});
+    $('file-video-import').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(file)await saveVideo(file);});
+    if(!window.WC_VIDEO_LIBRARY)throw new Error('Video library tools failed to load.');
+    window.WC_VIDEO_LIBRARY.init({listVideos,updateVideo,deleteVideo,renderHome,facilities});
     // Gallery location choices now derive from saved local photo counts at render time.
     if(!window.WC_GALLERY_BULK)throw new Error('Photo gallery tools could not load.');
     window.WC_GALLERY_BULK.init({listPhotos,openDb,showDetails,renderHome,locationKey,buildingIds,facilities});
@@ -769,6 +862,9 @@
     });
     $('home-take-photo').addEventListener('click',()=>setView('locations'));
     $('home-my-photos').addEventListener('click',()=>setView('gallery'));
+    $('home-my-videos').addEventListener('click',()=>setView('videos'));
+    $('camera-view-videos').addEventListener('click',()=>setView('videos'));
+    $('backup-view-videos').addEventListener('click',()=>setView('videos'));
     $('home-backup').addEventListener('click',()=>setView('settings'));
     $('export-backup').addEventListener('click',prepareBackup);
     $('save-backup').addEventListener('click',savePreparedBackup);

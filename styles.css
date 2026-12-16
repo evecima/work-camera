@@ -252,3 +252,34 @@ label:not(.file-button){display:block;color:#a9bad0;font-size:11px;font-weight:8
 @media(prefers-reduced-motion:reduce){
   #photo-dialog.photo-viewer .photo-viewer-track{transition:none!important}
 }
+
+/* V3.14 — private native video capture and location-organized video library */
+.home-grid #home-my-videos{grid-column:1/-1;min-height:110px;flex-direction:row;justify-content:flex-start;text-align:left;padding:15px 22px;flex-wrap:wrap}
+.home-grid #home-my-videos span{font-size:36px}
+.home-grid #home-my-videos strong{font-size:17px}
+.home-grid #home-my-videos small{font-size:12px}
+#home-video-summary{padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+.bottom-nav .nav-item{flex:1;min-width:0;padding:5px 1px}
+.bottom-nav .nav-item small{font-size:9px;white-space:nowrap}
+.bottom-nav .nav-item span{font-size:19px}
+.video-library-summary{margin:7px 0 14px;font-size:13px;color:#c9ddf0;line-height:1.55}
+.video-library-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.video-card{display:flex;gap:14px;align-items:center;width:100%;padding:16px 14px;min-height:78px;background:#203951;border:1px solid #486988;border-radius:14px;color:var(--text);text-align:left}
+.video-card:focus-visible,.video-card:hover{outline:2px solid #8fcaff;outline-offset:2px}
+.video-card-icon{width:45px;height:45px;flex:none;display:grid;place-items:center;border-radius:13px;background:#295d8c;color:white;font-size:23px}
+.video-card-details{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.video-card-details strong{font-size:14px}
+.video-card-details small{font-size:11px;line-height:1.5;color:#bcd1e7}
+#video-dialog.video-viewer{width:min(96vw,525px);max-width:525px;max-height:92dvh;margin:auto;overflow-y:auto}
+.video-dialog-content{padding:14px 14px 20px}
+#work-video-player{display:block;width:100%;max-height:55dvh;aspect-ratio:16/9;object-fit:contain;background:#02050b;border-radius:12px}
+.video-detail-info{margin:12px 0 15px;color:#c4d9ee;line-height:1.6;font-size:12px;overflow-wrap:anywhere}
+.video-dialog-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+.video-dialog-actions .btn{font-size:12px;white-space:normal;padding:13px 8px}
+.video-dialog-content .hint{margin-top:15px;font-size:11px;line-height:1.5}
+#video-dialog-status{font-size:12px;line-height:1.5;color:var(--good);overflow-wrap:anywhere}
+#video-dialog-status.error{color:#ffc5a1}
+@media(max-width:350px){
+ .bottom-nav .nav-item small{font-size:8px}
+ .video-dialog-actions{grid-template-columns:1fr}
+}
