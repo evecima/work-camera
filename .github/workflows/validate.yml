@@ -26,5 +26,6 @@ jobs:
           node tests/local-backup-smoke.cjs
           node tests/gallery-bulk-smoke.cjs
           node tests/video-library-smoke.cjs
+          node tests/storage-upgrade-smoke.cjs
           node tests/photo-viewer-smoke.cjs
           node tests/apartment-lookup-smoke.cjs
