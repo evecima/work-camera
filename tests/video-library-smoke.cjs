@@ -111,7 +111,7 @@ async function run(){
   assert(!$('video-dialog').open,'Deleting video closes playback');
   assert(revoked.length>0,'Object URLs are released');
   $('video-folder-back').click();await new Promise(ok=>setTimeout(ok,5));
-  assert(folder('Apartments'),'Back returns to correct folder');
+  assert(folder('Apt 22C'),'Back returns to apartment folder list');
   const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   const worker=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
